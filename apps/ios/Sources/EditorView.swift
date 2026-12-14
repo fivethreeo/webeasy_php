@@ -700,7 +700,15 @@ final class NativeEditorModel: NSObject, ObservableObject, WKNavigationDelegate 
 @MainActor
 private struct SharedSignIn: View {
     @ObservedObject var model: NativeEditorModel
-    @State private var server = UserDefaults.standard.string(forKey: "sharedServer") ?? ""
+    @State private var server = UserDefaults.standard.string(forKey: "sharedServer") ?? SharedSignIn.defaultServer
+
+    private static var defaultServer: String {
+        #if WEBEASY_SIDESTORE
+        return "https://api-webeasy.cavabonga.no/"
+        #else
+        return ""
+        #endif
+    }
     @State private var username = ""
     @State private var password = ""
     @State private var invitation = ""

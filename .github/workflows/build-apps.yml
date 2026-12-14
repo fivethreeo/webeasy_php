@@ -72,6 +72,7 @@ jobs:
           xcodebuild -project Webeasy.xcodeproj -scheme Webeasy
           -destination 'generic/platform=iOS' -sdk iphoneos -configuration Release
           -derivedDataPath build CODE_SIGNING_ALLOWED=NO
+          "SWIFT_ACTIVE_COMPILATION_CONDITIONS=\$(inherited) WEBEASY_SIDESTORE"
           "CURRENT_PROJECT_VERSION=${{ github.run_number }}" build
         working-directory: apps/ios
       - name: Package unsigned IPA for SideStore/AltStore

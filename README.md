@@ -766,6 +766,8 @@ The **Build sideload apps** workflow produces a development APK and an unsigned
 device IPA for SideStore/AltStore signing. Android's debug signing key on ephemeral
 CI runners is not stable: for public Android updates, supply a release APK signed
 with your persistent key. Pass its actual versionName/versionCode to the publisher.
+The SideStore IPA prefills the public demo API URL if no server has been saved.
+It does not include demo credentials, and ordinary iOS builds do not get this default.
 The publisher derives iOS version/build metadata from the IPA and checks its bundle
 identifier. This is webhost sideload distribution, not Apple App Store/Google Play
 submission. Verify the public URLs and source in SideStore/AltStore before sharing.
