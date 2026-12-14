@@ -89,9 +89,10 @@ batch no longer override the bundled defaults. To clear all overrides, pass
 both directories empty. The command does not redeploy the application,
 republish the public website, or change backup settings.
 
-### Invite an editor
+### Manage users
 
-Sign in as an admin in the app. In **Settings**, enter a username and tap
+Sign in as an admin and open **Users** to list accounts, change their roles, or
+remove their access. To invite an editor or viewer, enter a username, select a role, and tap
 **Create invitation**. Show the QR code in person or send the link with your
 preferred messaging app. The recipient opens **Accept an invitation** in
 Webeasy, scans the QR code (or selects its picture), or pastes the complete
@@ -229,8 +230,8 @@ apps after building; existing SQLite projects migrate without losing content.
 They have native local SQLite storage,
 phone photo/video pickers, and static-site export. Template
 examples and the building-block showcase are also bundled. Hosting setup QR codes
-can be read from saved pictures/screenshots or a camera photo. The Hosting tab
-publishes the generated website directly using FTP, explicit FTPS, or SFTP.
+can be read from saved pictures/screenshots or a camera photo under **Settings → Hosting tools**
+in Advanced mode. Saving publishes through the shared server, not through the optional hosting connection.
 Advanced customization and backups use the configured hosting connection directly,
 not a device-local folder picker. Direct Dropbox integration is not implemented.
 
@@ -244,8 +245,9 @@ Links use a native full-screen form like image details, with page selection,
 URL and text fields, and Remove link inside the edit view.
 Android uses a native bottom navigation bar on phones and a left navigation rail
 on tablets (smallest window width at least 600dp), with matching outline symbols
-for Pages, News, Settings, Changes, and Hosting. Navigation stays out of pushed
+for Pages, News, Settings, Changes, and the admin-only Users tab. Navigation stays out of pushed
 editing screens; normal Back navigation and unsaved-change prompts are preserved.
+Pages and News can be filtered by title and by month (`YYYY-MM`) or exact date (`YYYY-MM-DD`).
 The apps default to **Simple** mode and remember the choice on the device.
 Simple hides sections, covers, template loading, and the public URL prefix;
 asides and subpages remain available. Switching modes never deletes hidden
@@ -643,7 +645,7 @@ QR publicly. Prefer SFTP or explicit-TLS FTPS; plain FTP is unencrypted.
 You can also open `/provision.svg` to view the QR image directly. Both routes
 are private-LAN-only and no-cache; the generated image is never written to disk.
 
-In the app's **Hosting** tab, choose **Read QR from picture** to import a saved
+In **Settings → Hosting tools** (Advanced mode), choose **Read QR from picture** to import a saved
 QR or screenshot, or **Take a QR picture** to use the camera. Pictures are decoded
 on-device and never added to website media or uploaded. Credentials are stored in
 iOS Keychain or encrypted with Android Keystore, never in the content database.

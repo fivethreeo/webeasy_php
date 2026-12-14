@@ -129,10 +129,27 @@ try {
         respond(createSession($store, $account['username'], $account['role']));
     }
     if ($route === 'account' && $method === 'DELETE') {
-        deleteAccount($store);
+        changeAccount($store);
         respond(['deleted' => true]);
     }
     $account = session($store);
+    if ($route === 'users' && $method === 'GET') {
+        if ($account['role'] !== 'admin') throw new ApiError(403, 'Only admins can manage users.');
+        respond(['currentUser' => $account['username'],
+            'users' => $store->query('SELECT username, role FROM accounts ORDER BY username')->fetchAll()]);
+    }
+    if ($route === 'users' && in_array($method, ['PUT', 'DELETE'], true)) {
+        if ($account['role'] !== 'admin') throw new ApiError(403, 'Only admins can manage users.');
+        $data = payload(4096);
+        $username = $data->username ?? null;
+        $role = $method === 'PUT' ? ($data->role ?? '') : null;
+        if (!is_string($username) || !preg_match('/\A[a-z0-9][a-z0-9_.-]{0,79}\z/', $username)
+            || ($method === 'PUT' && !in_array($role, ['admin', 'editor', 'viewer'], true))) {
+            throw new ApiError(422, 'Enter a valid username and role.');
+        }
+        changeAccount($store, $username, $role);
+        respond((object)[]);
+    }
     if ($route === 'invitations' && $method === 'POST') {
         if ($account['role'] !== 'admin') throw new ApiError(403, 'Only admins can invite users.');
         $data = payload(4096);

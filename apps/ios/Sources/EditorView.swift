@@ -799,6 +799,14 @@ struct EditorView: View {
     @State private var pageRoutes: [ContentRoute] = []
     @State private var newsRoutes: [ContentRoute] = []
     @State private var inviteUsername = ""
+    @State private var inviteRole = "editor"
+    @State private var accounts: SharedApi.Users?
+    @State private var removeUser: SharedApi.User?
+    @State private var usersStatus = ""
+    @State private var pageTitle = ""
+    @State private var pageDate = ""
+    @State private var newsTitle = ""
+    @State private var newsDate = ""
     @State private var issuedInvitation: IssuedInvitation?
     @State private var confirmSignOut = false
     @State private var confirmDeleteAccount = false
@@ -844,8 +852,8 @@ struct EditorView: View {
             contentList(news: true, path: $newsRoutes).tabItem { Label("News", systemImage: "newspaper") }
             settings().tabItem { Label("Settings", systemImage: "gearshape") }
             ChangesView(model: model).tabItem { Label("Changes", systemImage: "list.bullet.rectangle") }
-            if model.advancedUI {
-                HostingView(model: model).tabItem { Label("Hosting tools", systemImage: "network") }
+            if model.store?.api.role == "admin" {
+                users().tabItem { Label("Users", systemImage: "person.2") }
             }
         }
         .id(model.restoreRevision)
@@ -891,23 +899,56 @@ struct EditorView: View {
     }
 
     private func contentList(news isNews: Bool, path: Binding<[ContentRoute]>) -> some View {
-        NavigationStack(path: path) {
+        let title = isNews ? $newsTitle : $pageTitle
+        let date = isNews ? $newsDate : $pageDate
+        let query = title.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        let datePrefix = date.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        let filtering = !query.isEmpty || !datePrefix.isEmpty
+        func matches(_ node: ContentNode) -> Bool {
+            (query.isEmpty || ["title", "menuTitle"].contains { node.fields[$0]?.localizedStandardContains(query) == true })
+                && (datePrefix.isEmpty || node.fields["date"]?.hasPrefix(datePrefix) == true)
+        }
+        return NavigationStack(path: path) {
             List {
                 Text(ui(model.status))
+                Section {
+                    TextField("Search titles", text: title)
+                    TextField("Date (YYYY-MM or YYYY-MM-DD)", text: date).keyboardType(.numbersAndPunctuation)
+                    if filtering {
+                        Button("Clear filters") { title.wrappedValue = ""; date.wrappedValue = "" }
+                    }
+                }
                 if isNews { Button("Latest three news items") { model.site("\(model.newsPath)/index.html", export: false) } }
                 if isNews {
-                    ForEach(model.news) { node in
-                        NavigationLink(node.fields["title"] ?? "Untitled", value: ContentRoute(node: node, kind: .news))
+                    let rows = model.news.filter(matches)
+                    if filtering && rows.isEmpty { Text("No matching items.") }
+                    ForEach(rows) { node in
+                        NavigationLink(value: ContentRoute(node: node, kind: .news)) {
+                            VStack(alignment: .leading) {
+                                Text(node.fields["title"] ?? "Untitled")
+                                if let date = node.fields["date"], !date.isEmpty { Text(date).foregroundStyle(.secondary) }
+                            }
+                        }
+                        .moveDisabled(filtering)
                     }
-                    .onDelete { offsets in model.news.remove(atOffsets: offsets); model.changed() }
-                    .onMove { source, destination in model.news.move(fromOffsets: source, toOffset: destination); model.changed() }
+                    .onDelete { offsets in
+                        let ids = Set(offsets.map { rows[$0].id })
+                        model.news.removeAll { ids.contains($0.id) }
+                        model.changed()
+                    }
+                    .onMove { source, destination in
+                        guard !filtering else { return }
+                        model.news.move(fromOffsets: source, toOffset: destination); model.changed()
+                    }
                 } else {
-                    let rows = pageRows(model.pages, depth: 0, prefix: "")
+                    let rows = pageRows(model.pages, depth: 0, prefix: "").filter { matches($0.node) }
+                    if filtering && rows.isEmpty { Text("No matching items.") }
                     ForEach(rows) { row in
                         NavigationLink(value: ContentRoute(node: row.node, kind: .page)) {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(row.node.fields["menuTitle"] ?? row.node.fields["title"] ?? "Untitled")
                                 Text(row.path).font(.caption).foregroundStyle(.secondary)
+                                if let date = row.node.fields["date"], !date.isEmpty { Text(date).foregroundStyle(.secondary) }
                             }
                             .padding(.leading, CGFloat(row.depth) * 20)
                         }
@@ -958,27 +999,86 @@ struct EditorView: View {
         }
     }
 
+    private func manageUsers(_ operation: @escaping @Sendable (SharedApi) throws -> SharedApi.Users) {
+        guard !model.busy, let api = model.store?.api else { return }
+        model.busy = true
+        usersStatus = ""
+        Task {
+            defer { model.busy = false }
+            do { accounts = try await Task.detached { try operation(api) }.value }
+            catch { usersStatus = error.localizedDescription }
+        }
+    }
+
+    private func roleLabel(_ role: String) -> String {
+        ui(role == "admin" ? "Admin" : role == "editor" ? "Editor" : "Viewer")
+    }
+
+    private func users() -> some View {
+        NavigationStack {
+            List {
+                if !usersStatus.isEmpty { Text(usersStatus) }
+                Section("Users") {
+                    ForEach(accounts?.users ?? []) { user in
+                        VStack(alignment: .leading) {
+                            Text(user.username)
+                            if user.username == accounts?.currentUser {
+                                Text(roleLabel(user.role)).foregroundStyle(.secondary)
+                            } else {
+                                Menu(roleLabel(user.role)) {
+                                    ForEach(["admin", "editor", "viewer"], id: \.self) { role in
+                                        Button(roleLabel(role)) { manageUsers { try $0.updateUser(user.username, role: role) } }
+                                    }
+                                }.disabled(model.busy)
+                                Button("Remove user", role: .destructive) { removeUser = user }
+                                    .buttonStyle(.borderless).disabled(model.busy)
+                            }
+                        }
+                    }
+                }
+                Section("Invite user") {
+                    TextField("Username", text: $inviteUsername)
+                        .textInputAutocapitalization(.never).autocorrectionDisabled()
+                    Picker("Role", selection: $inviteRole) {
+                        Text("Editor").tag("editor")
+                        Text("Viewer").tag("viewer")
+                    }
+                    Button("Create invitation") {
+                        guard let api = model.store?.api else { return }
+                        let account = inviteUsername.trimmingCharacters(in: .whitespacesAndNewlines)
+                        let role = inviteRole
+                        model.busy = true
+                        usersStatus = ""
+                        Task {
+                            defer { model.busy = false }
+                            do {
+                                let link = try await Task.detached { try api.invite(account, role: role) }.value
+                                issuedInvitation = IssuedInvitation(link: link)
+                                inviteUsername = ""
+                            } catch { usersStatus = error.localizedDescription }
+                        }
+                    }.disabled(model.busy || inviteUsername.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+            }
+            .navigationTitle("Users")
+            .toolbar {
+                Button("Refresh users") { manageUsers { try $0.users() } }.disabled(model.busy)
+            }
+            .onAppear { manageUsers { try $0.users() } }
+            .alert("Remove user?", isPresented: Binding(get: { removeUser != nil },
+                   set: { if !$0 { removeUser = nil } }), presenting: removeUser) { user in
+                Button("Remove user", role: .destructive) { manageUsers { try $0.updateUser(user.username, role: nil) } }
+                Button("Cancel", role: .cancel) {}
+            } message: { user in
+                Text(user.username + "\n" + ui("This removes site access and signs the user out on all devices."))
+            }
+        }
+    }
+
     private func settings() -> some View {
         NavigationStack {
             Form {
                 Section("Shared site") {
-                    if model.store?.api.role == "admin" {
-                        TextField("New editor username", text: $inviteUsername)
-                            .textInputAutocapitalization(.never).autocorrectionDisabled()
-                        Button("Create invitation") {
-                            guard let api = model.store?.api else { return }
-                            let account = inviteUsername.trimmingCharacters(in: .whitespacesAndNewlines)
-                            model.busy = true
-                            Task {
-                                defer { model.busy = false }
-                                do {
-                                    let link = try await Task.detached { try api.invite(account, role: "editor") }.value
-                                    issuedInvitation = IssuedInvitation(link: link)
-                                    inviteUsername = ""
-                                } catch { model.status = error.localizedDescription }
-                            }
-                        }.disabled(model.busy || inviteUsername.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    }
                     Button("Sign out", role: .destructive) {
                         if model.unsaved { confirmSignOut = true } else { signOut() }
                     }.disabled(model.busy)
@@ -1012,6 +1112,7 @@ struct EditorView: View {
                 }
                 if model.advancedUI {
                     Section("Advanced hosting tools") {
+                        NavigationLink("Hosting tools") { HostingView(model: model) }
                         NavigationLink("Templates and website assets") { customizations() }
                         NavigationLink("Database and media backups") { backups() }
                     }
@@ -1044,6 +1145,8 @@ struct EditorView: View {
     private func resetAccountViews() {
         issuedInvitation = nil
         inviteUsername = ""
+        inviteRole = "editor"; accounts = nil; removeUser = nil; usersStatus = ""
+        pageTitle = ""; pageDate = ""; newsTitle = ""; newsDate = ""
         pageRoutes = []
         newsRoutes = []
     }

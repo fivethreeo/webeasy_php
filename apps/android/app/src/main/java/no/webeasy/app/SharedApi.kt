@@ -40,6 +40,15 @@ class SharedApi(server: String) {
         return "$base#invite=$token"
     }
 
+    fun users(): JSONObject = json("users")
+
+    fun updateUser(username: String, role: String?): JSONObject {
+        val body = JSONObject().put("username", username)
+        if (role != null) body.put("role", role)
+        json("users", if (role == null) "DELETE" else "PUT", body)
+        return users()
+    }
+
     fun accept(token: String, password: String): String {
         val session = json("join", "POST", JSONObject().put("token", token).put("password", password))
         useSession(session)

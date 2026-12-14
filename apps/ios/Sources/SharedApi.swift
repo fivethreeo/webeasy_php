@@ -56,6 +56,28 @@ final class SharedApi: @unchecked Sendable {
         return "\(base.absoluteString)#invite=\(token)"
     }
 
+    struct User: Decodable, Identifiable, Sendable {
+        let username: String
+        let role: String
+        var id: String { username }
+    }
+
+    struct Users: Decodable, Sendable {
+        let currentUser: String
+        let users: [User]
+    }
+
+    func users() throws -> Users {
+        try JSONDecoder().decode(Users.self, from: request("users"))
+    }
+
+    func updateUser(_ username: String, role: String?) throws -> Users {
+        var body = ["username": username]
+        body["role"] = role
+        _ = try json("users", method: role == nil ? "DELETE" : "PUT", body: body)
+        return try users()
+    }
+
     func accept(_ token: String, password: String) throws -> String {
         let response = try json("join", method: "POST", body: ["token": token, "password": password])
         guard let username = response["username"] as? String else { throw ContentError.invalid("Invalid invitation response.") }

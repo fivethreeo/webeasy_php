@@ -26,7 +26,7 @@ import org.robolectric.annotation.LooperMode
 @LooperMode(LooperMode.Mode.PAUSED)
 class PrimaryNavigationTest {
     @get:Rule val compose = createComposeRule()
-    private val destinations = listOf("Pages", "News", "Settings", "Changes", "Hosting")
+    private val destinations = listOf("Pages", "News", "Settings", "Changes")
 
     @Test
     @Config(qualifiers = "sw375dp-w375dp-h812dp")
@@ -34,11 +34,13 @@ class PrimaryNavigationTest {
         val selected = mutableIntStateOf(0)
         compose.setContent {
             MaterialTheme {
-                Scaffold(bottomBar = { PrimaryNavigation(false, selected.intValue) { selected.intValue = it } }) { padding ->
+                Scaffold(bottomBar = { PrimaryNavigation(false, selected.intValue, admin = true) { selected.intValue = it } }) { padding ->
                     Box(Modifier.fillMaxSize().padding(padding))
                 }
             }
         }
+        val destinations = destinations + "Users"
+        compose.onNodeWithText("Hosting tools").assertDoesNotExist()
         val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
         val bounds = destinations.map { compose.onNodeWithText(it).fetchSemanticsNode().boundsInRoot }
         assertTrue(bounds.all { it.top > root.height / 2 })
@@ -56,9 +58,10 @@ class PrimaryNavigationTest {
         compose.setContent {
             MaterialTheme {
                 Row(Modifier.fillMaxSize()) {
-                    PrimaryNavigation(true, selected.intValue) { selected.intValue = it }
+                    PrimaryNavigation(true, selected.intValue, admin = false) { selected.intValue = it }
                     Box(Modifier.weight(1f))
                 }
+                compose.onNodeWithText("Users").assertDoesNotExist()
             }
         }
         val root = compose.onRoot().fetchSemanticsNode().boundsInRoot

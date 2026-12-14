@@ -11,6 +11,7 @@
     <string name="ui_7c3690997f72" formatted="false">"Legg til seksjon"</string>
     <string name="ui_183d5871af81" formatted="false">"Legg til underside"</string>
     <string name="ui_6b02e0d363a4" formatted="false">"Lagt til"</string>
+    <string name="ui_c1c224b03cd9" formatted="false">"Administrator"</string>
     <string name="ui_9f088dbebd6c" formatted="false">"Avansert"</string>
     <string name="ui_0fb9ed5abee0" formatted="false">"Avanserte publiseringsverktøy"</string>
     <string name="ui_7b68fe551085" formatted="false">"Etter"</string>
@@ -59,6 +60,7 @@
     <string name="ui_98d912de44cf" formatted="false">"Velg et bilde med én QR-kode for Webeasy-serveroppsett."</string>
     <string name="ui_b09c73d9d3f8" formatted="false">"Velg fil"</string>
     <string name="ui_fa5794ad4abe" formatted="false">"Velg SFTP, FTPS eller FTP."</string>
+    <string name="ui_7179ea0035fc" formatted="false">"Nullstill filtre"</string>
     <string name="ui_9e75ec87d1e3" formatted="false">"Fjern formatering"</string>
     <string name="ui_340f463033e0" formatted="false">"Kode"</string>
     <string name="ui_0ce73029100d" formatted="false">"Vanlige bildebredder"</string>
@@ -77,6 +79,7 @@
     <string name="ui_32e0a0103391" formatted="false">"Forsidebilde (valgfritt)"</string>
     <string name="ui_731b1cc2bf2c" formatted="false">"Forsidebilde valgt"</string>
     <string name="ui_90db7568974d" formatted="false">"Forsidebilder må være minst 1200 piksler brede. Du kan velge størrelse og JPEG-kvalitet."</string>
+    <string name="ui_a6612262af01" formatted="false">"Opprett invitasjon"</string>
     <string name="ui_fc7feb42b0cf" formatted="false">"Innloggingsopplysninger og godkjente SFTP-nøkler krypteres med Android Keystore. FTPS kontrollerer serversertifikatet; SFTP krever en godkjent servernøkkel."</string>
     <string name="ui_c0ca1a9e62ea" formatted="false">"Innloggingsopplysninger og godkjente SFTP-nøkler lagres i Keychain. FTPS kontrollerer serversertifikatet; SFTP krever en godkjent servernøkkel."</string>
     <string name="ui_00371943ad84" formatted="false">"Nåværende innhold sammenlignet med sist lagrede innhold på enheten."</string>
@@ -87,6 +90,7 @@
     <string name="ui_ec8cfe95d0c1" formatted="false">"Sikkerhetskopier av database og medier"</string>
     <string name="ui_0b6678f76150" formatted="false">"Database, medier og tilpasninger er gjenopprettet. Serverens innloggingsopplysninger er uendret."</string>
     <string name="ui_99c40ab40592" formatted="false">"Dato"</string>
+    <string name="ui_742d98cd3f28" formatted="false">"Dato (ÅÅÅÅ-MM eller ÅÅÅÅ-MM-DD)"</string>
     <string name="ui_e2d0a54968ea" formatted="false">"Slett"</string>
     <string name="ui_a2e20a335700" formatted="false">"Slett konto"</string>
     <string name="ui_e3b4e711266e" formatted="false">"Vil du slette kontoen din?"</string>
@@ -99,6 +103,7 @@
     <string name="ui_a529ae33b0a5" formatted="false">"Rediger langt innhold"</string>
     <string name="ui_c87b22ee61ac" formatted="false">"Rediger kort innhold"</string>
     <string name="ui_076be81a4720" formatted="false">"Rediger videodetaljer"</string>
+    <string name="ui_936a161c3931" formatted="false">"Redaktør"</string>
     <string name="ui_458b80bd5a4e" formatted="false">"Redigeringsmodus"</string>
     <string name="ui_403151089cb1" formatted="false">"Send e-post til brukerstøtte"</string>
     <string name="ui_0ab4b2c43447" formatted="false">"Utheving"</string>
@@ -143,6 +148,7 @@
     <string name="ui_421eaa9e095d" formatted="false">"Sett inn lenke"</string>
     <string name="ui_f9b02b8c3a21" formatted="false">"Sett inn eller rediger lenke"</string>
     <string name="ui_7bb2351d67c9" formatted="false">"Sett inn video"</string>
+    <string name="ui_6ac487a0242c" formatted="false">"Inviter bruker"</string>
     <string name="ui_9bf37cb58a69" formatted="false">"Kursiv"</string>
     <string name="ui_ed586a307c9c" formatted="false">"JPEG-kvalitet (%, valgfritt)"</string>
     <string name="ui_615e54d4d3a0" formatted="false">"Landingsside"</string>
@@ -170,6 +176,7 @@
     <string name="ui_69752f2313b2" formatted="false">"Nyheter"</string>
     <string name="ui_36e6bc0c9895" formatted="false">"Navn på nyhetsdelen (for eksempel Journal eller Blogg)"</string>
     <string name="ui_b9114a5e8293" formatted="false">"Ingen server lagt til"</string>
+    <string name="ui_7f406b7e22b1" formatted="false">"Ingen treff."</string>
     <string name="ui_d3fcf6e07ca0" formatted="false">"Ingen publisert kopi er registrert ennå. Publiser fra denne versjonen for å begynne å spore upubliserte endringer."</string>
     <string name="ui_a2078d88ea60" formatted="false">"Ingen upubliserte innholdsendringer."</string>
     <string name="ui_281712dee079" formatted="false">"Ingen ulagrede innholdsendringer."</string>
@@ -218,10 +225,13 @@
     <string name="ui_74273989b096" formatted="false">"Gjør om"</string>
     <string name="ui_47e8b196a14c" formatted="false">"Oppdater sikkerhetskopier"</string>
     <string name="ui_5d8b45f6df7a" formatted="false">"Oppdater sikkerhetskopier på serveren"</string>
+    <string name="ui_7e079f1e0f5a" formatted="false">"Oppdater brukerlisten"</string>
     <string name="ui_c3812fc4acb8" formatted="false">"Fjern"</string>
     <string name="ui_29a93c08efa8" formatted="false">"Fjern forsidebilde"</string>
     <string name="ui_4953f8970948" formatted="false">"Fjern lenke"</string>
     <string name="ui_b8391ef4f48b" formatted="false">"Fjerne dette elementet?"</string>
+    <string name="ui_84a18f0e0474" formatted="false">"Fjern bruker"</string>
+    <string name="ui_0dfbce31ce10" formatted="false">"Vil du fjerne brukeren?"</string>
     <string name="ui_4118fb4fed0e" formatted="false">"Fjernet"</string>
     <string name="ui_3ea3ca498756" formatted="false">"Bytt forsidebilde"</string>
     <string name="ui_50c2a34f7d61" formatted="false">"Bytt server"</string>
@@ -230,6 +240,7 @@
     <string name="ui_6da1c554212c" formatted="false">"Gjenopprett sikkerhetskopi"</string>
     <string name="ui_d3357dea7f97" formatted="false">"Gjenopprett denne sikkerhetskopien?"</string>
     <string name="ui_83c424728459" formatted="false">"Gjenbrukbare delmaler"</string>
+    <string name="ui_14736a2eb9f4" formatted="false">"Rolle"</string>
     <string name="ui_1509f561f241" formatted="false">"Lagre"</string>
     <string name="ui_3d3d5ce55971" formatted="false">"Lagre og publiser"</string>
     <string name="ui_6e2abc61944b" formatted="false">"Lagre og last opp nettsiden til den lagrede serveren. Filer med samme navn erstattes; andre filer og gamle sider beholdes. Vanlig FTP sender passord og innhold ukryptert."</string>
@@ -245,6 +256,7 @@
     <string name="ui_d223bd611e60" formatted="false">"Lagret server"</string>
     <string name="ui_47f0c8df338d" formatted="false">"Lagret lokalt i SQLite."</string>
     <string name="ui_58ac5648b3da" formatted="false">"Lagret sikkert på denne enheten. Tilkoblingen kontrolleres når du publiserer."</string>
+    <string name="ui_fc8559875104" formatted="false">"Søk etter tittel"</string>
     <string name="ui_c44018df6c4d" formatted="false">"Undertittel"</string>
     <string name="ui_ef8f72657fb5" formatted="false">"Undertittel (valgfritt)"</string>
     <string name="ui_9bae918add9a" formatted="false">"Seksjoner"</string>
@@ -274,6 +286,7 @@
     <string name="ui_10445a00e6bb" formatted="false">"Maler er lastet inn og lagret lokalt. De brukes ved forhåndsvisning, eksport og neste publisering."</string>
     <string name="ui_142aae58ee55" formatted="false">"Operasjonen mislyktes."</string>
     <string name="ui_cc9a93dd7e4d" formatted="false">"Denne tilkoblingen brukes bare til valgfrie serververktøy. Lagring publiserer via den delte serveren."</string>
+    <string name="ui_8b087a68d6e0" formatted="false">"Dette fjerner tilgangen til nettstedet og logger brukeren ut på alle enheter."</string>
     <string name="ui_63ff06892e3b" formatted="false">"Dette erstatter databasen, mediene, tilpasningene og gjeldende ulagrede endringer. Innloggingsopplysninger for serveren endres ikke."</string>
     <string name="ui_7e8cd2056da7" formatted="false">"Tittel"</string>
     <string name="ui_fd493d090313" formatted="false">"Godkjenn og fortsett"</string>
@@ -294,9 +307,11 @@
     <string name="ui_61ec05d9e2b7" formatted="false">"Bruk som startside"</string>
     <string name="ui_754971851682" formatted="false">"Bruk som startside"</string>
     <string name="ui_e3b89e9d33f8" formatted="false">"Brukernavn"</string>
+    <string name="ui_6b0cc904d081" formatted="false">"Brukere"</string>
     <string name="ui_766d34ddde2d" formatted="false">"Kontrollerer og gjenoppretter sikkerhetskopien …"</string>
     <string name="ui_d534be829e32" formatted="false">"Video"</string>
     <string name="ui_dab5ec7cc48f" formatted="false">"Videodetaljer"</string>
+    <string name="ui_678bfa6af48b" formatted="false">"Leser"</string>
     <string name="ui_177487815d56" formatted="false">"Vent til appen er ferdig med å starte, og prøv igjen."</string>
     <string name="ui_5891ab1a7aca" formatted="false">"Vent til den gjeldende operasjonen er ferdig."</string>
     <string name="ui_cc7879c8c756" formatted="false">"Nettsidens CSS, JavaScript, bilder og skrifter kan tilpasses. Appens interne redigeringsressurser forblir beskyttet. Filer eksporteres bare når du ber om det; vanlig publisering skriver ikke kopier av malkildene."</string>

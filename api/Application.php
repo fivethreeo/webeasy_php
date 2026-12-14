@@ -96,17 +96,30 @@ function addAccount(Store $store, array $account, string $id): void {
     $store->insert('account_ids', ['username' => $account['username'], 'account_id' => $id]);
 }
 
-function deleteAccount(Store $store): void {
+function changeAccount(Store $store, ?string $target = null, ?string $role = null): void {
     $store->db->beginTransaction();
     try {
         // Serialize with account restore without changing the content revision.
         $store->db->exec('UPDATE site_revision SET revision = revision WHERE id = 1');
-        $username = session($store)['username'];
-        $id = $store->query('SELECT account_id FROM account_ids WHERE username = ?', [$username])->fetchColumn()
-            ?: legacyAccountId($username);
-        $store->insert('deleted_accounts', ['account_id' => $id]);
-        $store->query('DELETE FROM invitations WHERE username = ?', [$username]);
-        $store->query('DELETE FROM accounts WHERE username = ?', [$username]);
+        $actor = session($store);
+        $username = $actor['username'];
+        if ($target !== null) {
+            if ($actor['role'] !== 'admin') throw new ApiError(403, 'Only admins can manage users.');
+            $account = $store->query('SELECT username, role FROM accounts WHERE username = ?', [$target])->fetch();
+            if (!$account) throw new ApiError(404, 'User not found.');
+            $username = $account['username'];
+            if ($username === $actor['username']) throw new ApiError(409, 'You cannot manage your own account here.');
+        }
+        if ($role === null) {
+            $id = $store->query('SELECT account_id FROM account_ids WHERE username = ?', [$username])->fetchColumn()
+                ?: legacyAccountId($username);
+            $store->insert('deleted_accounts', ['account_id' => $id]);
+            $store->query('DELETE FROM invitations WHERE username = ?', [$username]);
+            $store->query('DELETE FROM accounts WHERE username = ?', [$username]);
+        } elseif ($role !== $account['role']) {
+            $store->query('UPDATE accounts SET role = ? WHERE username = ?', [$role, $username]);
+            $store->query('DELETE FROM sessions WHERE username = ?', [$username]);
+        }
         $store->db->commit();
     } catch (Throwable $error) {
         $store->db->rollBack();

@@ -11,6 +11,7 @@
     <string name="ui_7c3690997f72" formatted="false">"Add section"</string>
     <string name="ui_183d5871af81" formatted="false">"Add subpage"</string>
     <string name="ui_6b02e0d363a4" formatted="false">"Added"</string>
+    <string name="ui_c1c224b03cd9" formatted="false">"Admin"</string>
     <string name="ui_9f088dbebd6c" formatted="false">"Advanced"</string>
     <string name="ui_0fb9ed5abee0" formatted="false">"Advanced hosting tools"</string>
     <string name="ui_7b68fe551085" formatted="false">"After"</string>
@@ -59,6 +60,7 @@
     <string name="ui_98d912de44cf" formatted="false">"Choose a picture containing one Webeasy hosting setup QR."</string>
     <string name="ui_b09c73d9d3f8" formatted="false">"Choose file"</string>
     <string name="ui_fa5794ad4abe" formatted="false">"Choose SFTP, FTPS, or FTP."</string>
+    <string name="ui_7179ea0035fc" formatted="false">"Clear filters"</string>
     <string name="ui_9e75ec87d1e3" formatted="false">"Clear formatting"</string>
     <string name="ui_340f463033e0" formatted="false">"Code"</string>
     <string name="ui_0ce73029100d" formatted="false">"Common image widths"</string>
@@ -77,6 +79,7 @@
     <string name="ui_32e0a0103391" formatted="false">"Cover image (optional)"</string>
     <string name="ui_731b1cc2bf2c" formatted="false">"Cover selected"</string>
     <string name="ui_90db7568974d" formatted="false">"Covers must be at least 1200 pixels wide. Optional resizing and JPEG quality are available."</string>
+    <string name="ui_a6612262af01" formatted="false">"Create invitation"</string>
     <string name="ui_fc7feb42b0cf" formatted="false">"Credentials and trusted SFTP keys are encrypted with Android Keystore. FTPS validates the server certificate; SFTP requires a trusted server key."</string>
     <string name="ui_c0ca1a9e62ea" formatted="false">"Credentials and trusted SFTP keys are kept in Keychain. FTPS validates the server certificate; SFTP requires a trusted server key."</string>
     <string name="ui_00371943ad84" formatted="false">"Current content compared with the last local save."</string>
@@ -87,6 +90,7 @@
     <string name="ui_ec8cfe95d0c1" formatted="false">"Database and media backups"</string>
     <string name="ui_0b6678f76150" formatted="false">"Database, media and customizations restored. Hosting credentials unchanged."</string>
     <string name="ui_99c40ab40592" formatted="false">"Date"</string>
+    <string name="ui_742d98cd3f28" formatted="false">"Date (YYYY-MM or YYYY-MM-DD)"</string>
     <string name="ui_e2d0a54968ea" formatted="false">"Delete"</string>
     <string name="ui_a2e20a335700" formatted="false">"Delete account"</string>
     <string name="ui_e3b4e711266e" formatted="false">"Delete your account?"</string>
@@ -99,6 +103,7 @@
     <string name="ui_a529ae33b0a5" formatted="false">"Edit long content"</string>
     <string name="ui_c87b22ee61ac" formatted="false">"Edit short content"</string>
     <string name="ui_076be81a4720" formatted="false">"Edit video details"</string>
+    <string name="ui_936a161c3931" formatted="false">"Editor"</string>
     <string name="ui_458b80bd5a4e" formatted="false">"Editor mode"</string>
     <string name="ui_403151089cb1" formatted="false">"Email support"</string>
     <string name="ui_0ab4b2c43447" formatted="false">"Emphasis"</string>
@@ -143,6 +148,7 @@
     <string name="ui_421eaa9e095d" formatted="false">"Insert link"</string>
     <string name="ui_f9b02b8c3a21" formatted="false">"Insert or edit link"</string>
     <string name="ui_7bb2351d67c9" formatted="false">"Insert video"</string>
+    <string name="ui_6ac487a0242c" formatted="false">"Invite user"</string>
     <string name="ui_9bf37cb58a69" formatted="false">"Italic"</string>
     <string name="ui_ed586a307c9c" formatted="false">"JPEG quality (%, optional)"</string>
     <string name="ui_615e54d4d3a0" formatted="false">"Landing page"</string>
@@ -170,6 +176,7 @@
     <string name="ui_69752f2313b2" formatted="false">"News"</string>
     <string name="ui_36e6bc0c9895" formatted="false">"News section name (for example Journal or Blog)"</string>
     <string name="ui_b9114a5e8293" formatted="false">"No hosting added"</string>
+    <string name="ui_7f406b7e22b1" formatted="false">"No matching items."</string>
     <string name="ui_d3fcf6e07ca0" formatted="false">"No published snapshot recorded yet. Publish successfully from this version to start tracking unpublished changes."</string>
     <string name="ui_a2078d88ea60" formatted="false">"No unpublished content changes."</string>
     <string name="ui_281712dee079" formatted="false">"No unsaved content changes."</string>
@@ -218,10 +225,13 @@
     <string name="ui_74273989b096" formatted="false">"Redo"</string>
     <string name="ui_47e8b196a14c" formatted="false">"Refresh backups"</string>
     <string name="ui_5d8b45f6df7a" formatted="false">"Refresh hosting backups"</string>
+    <string name="ui_7e079f1e0f5a" formatted="false">"Refresh users"</string>
     <string name="ui_c3812fc4acb8" formatted="false">"Remove"</string>
     <string name="ui_29a93c08efa8" formatted="false">"Remove cover image"</string>
     <string name="ui_4953f8970948" formatted="false">"Remove link"</string>
     <string name="ui_b8391ef4f48b" formatted="false">"Remove this item?"</string>
+    <string name="ui_84a18f0e0474" formatted="false">"Remove user"</string>
+    <string name="ui_0dfbce31ce10" formatted="false">"Remove user?"</string>
     <string name="ui_4118fb4fed0e" formatted="false">"Removed"</string>
     <string name="ui_3ea3ca498756" formatted="false">"Replace cover image"</string>
     <string name="ui_50c2a34f7d61" formatted="false">"Replace hosting"</string>
@@ -230,6 +240,7 @@
     <string name="ui_6da1c554212c" formatted="false">"Restore backup"</string>
     <string name="ui_d3357dea7f97" formatted="false">"Restore this backup?"</string>
     <string name="ui_83c424728459" formatted="false">"Reusable partials"</string>
+    <string name="ui_14736a2eb9f4" formatted="false">"Role"</string>
     <string name="ui_1509f561f241" formatted="false">"Save"</string>
     <string name="ui_3d3d5ce55971" formatted="false">"Save and publish"</string>
     <string name="ui_6e2abc61944b" formatted="false">"Save and upload the website to your saved destination. Matching files are replaced; unrelated files and old pages are kept. Plain FTP sends your password and content without encryption."</string>
@@ -245,6 +256,7 @@
     <string name="ui_d223bd611e60" formatted="false">"Saved hosting"</string>
     <string name="ui_47f0c8df338d" formatted="false">"Saved locally to SQLite."</string>
     <string name="ui_58ac5648b3da" formatted="false">"Saved securely on this device. The connection is checked when you publish."</string>
+    <string name="ui_fc8559875104" formatted="false">"Search titles"</string>
     <string name="ui_c44018df6c4d" formatted="false">"Secondary title"</string>
     <string name="ui_ef8f72657fb5" formatted="false">"Secondary title (optional)"</string>
     <string name="ui_9bae918add9a" formatted="false">"Sections"</string>
@@ -274,6 +286,7 @@
     <string name="ui_10445a00e6bb" formatted="false">"Templates loaded and saved locally. Previews, exports and the next publish use them."</string>
     <string name="ui_142aae58ee55" formatted="false">"The operation failed."</string>
     <string name="ui_cc9a93dd7e4d" formatted="false">"This connection is only for optional hosting tools. Saving publishes through the shared server."</string>
+    <string name="ui_8b087a68d6e0" formatted="false">"This removes site access and signs the user out on all devices."</string>
     <string name="ui_63ff06892e3b" formatted="false">"This replaces the database, media, customizations and current unsaved edits. Hosting credentials are not changed."</string>
     <string name="ui_7e8cd2056da7" formatted="false">"Title"</string>
     <string name="ui_fd493d090313" formatted="false">"Trust and continue"</string>
@@ -294,9 +307,11 @@
     <string name="ui_61ec05d9e2b7" formatted="false">"Use as home page"</string>
     <string name="ui_754971851682" formatted="false">"Use as homepage"</string>
     <string name="ui_e3b89e9d33f8" formatted="false">"Username"</string>
+    <string name="ui_6b0cc904d081" formatted="false">"Users"</string>
     <string name="ui_766d34ddde2d" formatted="false">"Validating and restoring backup..."</string>
     <string name="ui_d534be829e32" formatted="false">"Video"</string>
     <string name="ui_dab5ec7cc48f" formatted="false">"Video details"</string>
+    <string name="ui_678bfa6af48b" formatted="false">"Viewer"</string>
     <string name="ui_177487815d56" formatted="false">"Wait for the app to finish opening, then try again."</string>
     <string name="ui_5891ab1a7aca" formatted="false">"Wait for the current operation to finish."</string>
     <string name="ui_cc7879c8c756" formatted="false">"Website CSS, JavaScript, images and fonts can be customized. Native editor resources stay protected. Files are exported only when requested; normal publishing does not write template-source copies."</string>

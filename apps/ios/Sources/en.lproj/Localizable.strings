@@ -10,6 +10,7 @@
 "Add section" = "Add section";
 "Add subpage" = "Add subpage";
 "Added" = "Added";
+"Admin" = "Admin";
 "Advanced" = "Advanced";
 "Advanced hosting tools" = "Advanced hosting tools";
 "After" = "After";
@@ -58,6 +59,7 @@
 "Choose a picture containing one Webeasy hosting setup QR." = "Choose a picture containing one Webeasy hosting setup QR.";
 "Choose file" = "Choose file";
 "Choose SFTP, FTPS, or FTP." = "Choose SFTP, FTPS, or FTP.";
+"Clear filters" = "Clear filters";
 "Clear formatting" = "Clear formatting";
 "Code" = "Code";
 "Common image widths" = "Common image widths";
@@ -76,6 +78,7 @@
 "Cover image (optional)" = "Cover image (optional)";
 "Cover selected" = "Cover selected";
 "Covers must be at least 1200 pixels wide. Optional resizing and JPEG quality are available." = "Covers must be at least 1200 pixels wide. Optional resizing and JPEG quality are available.";
+"Create invitation" = "Create invitation";
 "Credentials and trusted SFTP keys are encrypted with Android Keystore. FTPS validates the server certificate; SFTP requires a trusted server key." = "Credentials and trusted SFTP keys are encrypted with Android Keystore. FTPS validates the server certificate; SFTP requires a trusted server key.";
 "Credentials and trusted SFTP keys are kept in Keychain. FTPS validates the server certificate; SFTP requires a trusted server key." = "Credentials and trusted SFTP keys are kept in Keychain. FTPS validates the server certificate; SFTP requires a trusted server key.";
 "Current content compared with the last local save." = "Current content compared with the last local save.";
@@ -86,6 +89,7 @@
 "Database and media backups" = "Database and media backups";
 "Database, media and customizations restored. Hosting credentials unchanged." = "Database, media and customizations restored. Hosting credentials unchanged.";
 "Date" = "Date";
+"Date (YYYY-MM or YYYY-MM-DD)" = "Date (YYYY-MM or YYYY-MM-DD)";
 "Delete" = "Delete";
 "Delete account" = "Delete account";
 "Delete your account?" = "Delete your account?";
@@ -98,6 +102,7 @@
 "Edit long content" = "Edit long content";
 "Edit short content" = "Edit short content";
 "Edit video details" = "Edit video details";
+"Editor" = "Editor";
 "Editor mode" = "Editor mode";
 "Email support" = "Email support";
 "Emphasis" = "Emphasis";
@@ -142,6 +147,7 @@
 "Insert link" = "Insert link";
 "Insert or edit link" = "Insert or edit link";
 "Insert video" = "Insert video";
+"Invite user" = "Invite user";
 "Italic" = "Italic";
 "JPEG quality (%, optional)" = "JPEG quality (%, optional)";
 "Landing page" = "Landing page";
@@ -169,6 +175,7 @@
 "News" = "News";
 "News section name (for example Journal or Blog)" = "News section name (for example Journal or Blog)";
 "No hosting added" = "No hosting added";
+"No matching items." = "No matching items.";
 "No published snapshot recorded yet. Publish successfully from this version to start tracking unpublished changes." = "No published snapshot recorded yet. Publish successfully from this version to start tracking unpublished changes.";
 "No unpublished content changes." = "No unpublished content changes.";
 "No unsaved content changes." = "No unsaved content changes.";
@@ -217,10 +224,13 @@
 "Redo" = "Redo";
 "Refresh backups" = "Refresh backups";
 "Refresh hosting backups" = "Refresh hosting backups";
+"Refresh users" = "Refresh users";
 "Remove" = "Remove";
 "Remove cover image" = "Remove cover image";
 "Remove link" = "Remove link";
 "Remove this item?" = "Remove this item?";
+"Remove user" = "Remove user";
+"Remove user?" = "Remove user?";
 "Removed" = "Removed";
 "Replace cover image" = "Replace cover image";
 "Replace hosting" = "Replace hosting";
@@ -229,6 +239,7 @@
 "Restore backup" = "Restore backup";
 "Restore this backup?" = "Restore this backup?";
 "Reusable partials" = "Reusable partials";
+"Role" = "Role";
 "Save" = "Save";
 "Save and publish" = "Save and publish";
 "Save and upload the website to your saved destination. Matching files are replaced; unrelated files and old pages are kept. Plain FTP sends your password and content without encryption." = "Save and upload the website to your saved destination. Matching files are replaced; unrelated files and old pages are kept. Plain FTP sends your password and content without encryption.";
@@ -244,6 +255,7 @@
 "Saved hosting" = "Saved hosting";
 "Saved locally to SQLite." = "Saved locally to SQLite.";
 "Saved securely on this device. The connection is checked when you publish." = "Saved securely on this device. The connection is checked when you publish.";
+"Search titles" = "Search titles";
 "Secondary title" = "Secondary title";
 "Secondary title (optional)" = "Secondary title (optional)";
 "Sections" = "Sections";
@@ -273,6 +285,7 @@
 "Templates loaded and saved locally. Previews, exports and the next publish use them." = "Templates loaded and saved locally. Previews, exports and the next publish use them.";
 "The operation failed." = "The operation failed.";
 "This connection is only for optional hosting tools. Saving publishes through the shared server." = "This connection is only for optional hosting tools. Saving publishes through the shared server.";
+"This removes site access and signs the user out on all devices." = "This removes site access and signs the user out on all devices.";
 "This replaces the database, media, customizations and current unsaved edits. Hosting credentials are not changed." = "This replaces the database, media, customizations and current unsaved edits. Hosting credentials are not changed.";
 "Title" = "Title";
 "Trust and continue" = "Trust and continue";
@@ -293,9 +306,11 @@
 "Use as home page" = "Use as home page";
 "Use as homepage" = "Use as homepage";
 "Username" = "Username";
+"Users" = "Users";
 "Validating and restoring backup..." = "Validating and restoring backup...";
 "Video" = "Video";
 "Video details" = "Video details";
+"Viewer" = "Viewer";
 "Wait for the app to finish opening, then try again." = "Wait for the app to finish opening, then try again.";
 "Wait for the current operation to finish." = "Wait for the current operation to finish.";
 "Website CSS, JavaScript, images and fonts can be customized. Native editor resources stay protected. Files are exported only when requested; normal publishing does not write template-source copies." = "Website CSS, JavaScript, images and fonts can be customized. Native editor resources stay protected. Files are exported only when requested; normal publishing does not write template-source copies.";

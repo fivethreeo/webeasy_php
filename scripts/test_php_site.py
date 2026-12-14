@@ -109,6 +109,34 @@ class PhpSiteTests(unittest.TestCase):
         self.assertIn('href="https://example.test/privacy?source=app&amp;lang=en"', page)
         self.assertFalse((self.root / "api/public/contact.json").exists())
 
+    def test_only_admins_manage_other_accounts_and_revoked_sessions_lose_access(self):
+        password = "integration-password"
+        self.php("manage.php", "account", "admin", "admin", text=password + "\n")
+        admin = self.request("session", "POST", data={"username": "admin", "password": password})["token"]
+        invitation = self.request("invitations", "POST", token=admin,
+                                  data={"username": "guest", "role": "viewer"}, expect=201)["token"]
+        guest = self.request("join", "POST", data={"token": invitation, "password": password}, expect=201)
+        self.assertEqual(guest["role"], "viewer")
+        credentials = {"username": "guest", "password": password}
+        self.assertEqual(self.request("users", token=admin),
+                         {"currentUser": "admin", "users": [{"username": "admin", "role": "admin"},
+                                                           {"username": "guest", "role": "viewer"}]})
+        self.request("users", token=guest["token"], expect=403)
+        self.request("users", "PUT", token=guest["token"], data={"username": "guest", "role": "admin"}, expect=403)
+        self.request("users", "DELETE", token=guest["token"], data={"username": "admin"}, expect=403)
+        self.request("users", "DELETE", token=admin, data={"username": "admin"}, expect=409)
+        before = self.request("project", token=admin)
+        self.request("users", "PUT", token=admin, data={"username": "guest", "role": "viewer"})
+        self.request("project", token=guest["token"])
+        self.request("users", "PUT", token=admin, data={"username": "guest", "role": "editor"})
+        self.request("project", token=guest["token"], expect=401)
+        guest = self.request("session", "POST", data=credentials)
+        self.assertEqual(guest["role"], "editor")
+        self.request("users", "DELETE", token=admin, data={"username": "guest"})
+        self.request("project", token=guest["token"], expect=401)
+        self.request("session", "POST", data=credentials, expect=401)
+        self.assertEqual(self.request("project", token=admin), before)
+
     def test_save_publishes_and_failed_or_stale_save_leaves_live_site_intact(self):
         password = "integration-password"
         self.php("manage.php", "account", "editor", "editor", text=password + "\n")

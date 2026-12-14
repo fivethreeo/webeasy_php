@@ -32,9 +32,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -81,6 +79,8 @@ class MainActivity : ComponentActivity() {
     private var advancedUI by mutableStateOf(false)
     private var busy by mutableStateOf(false)
     private var tab by mutableIntStateOf(0)
+    private val listTitles = mutableStateListOf("", "")
+    private val listDates = mutableStateListOf("", "")
     private val screens = mutableStateListOf<Screen>()
     private var pendingMedia: PendingMedia? = null
     private var pendingMediaDetails by mutableStateOf<PendingMediaDetails?>(null)
@@ -345,7 +345,7 @@ class MainActivity : ComponentActivity() {
                 val tablet = LocalConfiguration.current.smallestScreenWidthDp >= 600
                 Box(Modifier.fillMaxSize()) {
                     Scaffold(bottomBar = {
-                        if (primaryNavigation && !tablet) PrimaryNavigation(rail = false, selectedTab = tab, advanced = advancedUI, onSelect = { tab = it })
+                        if (primaryNavigation && !tablet) PrimaryNavigation(rail = false, selectedTab = tab, admin = role == "admin", onSelect = { tab = it })
                     }, topBar = {
                         TopAppBar(title = { Text(screens.lastOrNull()?.record?.optString("title")?.takeIf(String::isNotEmpty)
                             ?: if (screens.lastOrNull()?.kind == "templates") ui("Templates") else "Webeasy",
@@ -379,7 +379,7 @@ class MainActivity : ComponentActivity() {
                             })
                     }) { padding ->
                         Row(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
-                            if (primaryNavigation && tablet) PrimaryNavigation(rail = true, selectedTab = tab, advanced = advancedUI, onSelect = { tab = it })
+                            if (primaryNavigation && tablet) PrimaryNavigation(rail = true, selectedTab = tab, admin = role == "admin", onSelect = { tab = it })
                             Column(Modifier.weight(1f).fillMaxHeight()) {
                                 val screen = screens.lastOrNull()
                                 if (screen?.contentKey == null) Text(ui(status), Modifier.padding(16.dp))
@@ -392,6 +392,7 @@ class MainActivity : ComponentActivity() {
                                     screen?.kind == "templates" -> Templates()
                                     screen?.kind == "customization" -> Customizations()
                                     screen?.kind == "backups" -> Backups()
+                                    screen?.kind == "hosting" -> HostingTools()
                                     screen?.record != null -> key(screen.record.getString("id")) { RecordForm(screen, revision) }
                                     else -> RootList(revision)
                                 }
@@ -501,12 +502,61 @@ class MainActivity : ComponentActivity() {
 
     @OptIn(ExperimentalMaterial3Api::class)
     @Composable
-    private fun RootList(@Suppress("UNUSED_PARAMETER") revision: Int) {
+    private fun RootList(revision: Int) {
         if (tab == 2) {
             Settings()
             return
         }
         if (tab == 4) {
+            if (role == "admin") Users()
+            return
+        }
+        if (tab == 3) {
+            Changes()
+            return
+        }
+        val index = if (tab == 0) 0 else 1
+        val listKey = if (index == 0) "pages" else "news"
+        val title = listTitles[index].trim()
+        val date = listDates[index].trim()
+        val filtering = title.isNotEmpty() || date.isNotEmpty()
+        val listState = rememberLazyListState()
+        val rows = ArrayList<PageRow>()
+        fun collect(collection: JSONArray, depth: Int, prefix: String) {
+            for (position in 0 until collection.length()) {
+                val record = collection.getJSONObject(position)
+                val path = prefix + record.optString("slug")
+                if ((title.isEmpty() || listOf("title", "menuTitle").any { record.optString(it).contains(title, ignoreCase = true) })
+                    && record.optString("date").startsWith(date)) rows.add(PageRow(record, collection, position, depth, path))
+                if (index == 0) collect(array(record, "children"), depth + 1, "$path/")
+            }
+        }
+        project?.optJSONArray(listKey)?.let { collect(it, 0, "") }
+        LazyColumn(state = listState) {
+            item(key = "filters") {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(listTitles[index], { listTitles[index] = it }, singleLine = true,
+                        label = { Text(ui("Search titles")) }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(listDates[index], { listDates[index] = it }, singleLine = true,
+                        label = { Text(ui("Date (YYYY-MM or YYYY-MM-DD)")) }, modifier = Modifier.fillMaxWidth())
+                    if (filtering) TextButton(onClick = { listTitles[index] = ""; listDates[index] = "" }) { Text(ui("Clear filters")) }
+                }
+            }
+            if (filtering && rows.isEmpty()) item { Text(ui("No matching items."), Modifier.padding(16.dp)) }
+            items(rows.size, key = { rows[it].record.getString("id") }) { position ->
+                val row = rows[position]
+                key(revision) {
+                    RowEntry(row.record, row.collection, row.index, if (index == 0) "page" else "news", row.depth,
+                        if (index == 0) row.path else null, allowMove = !filtering, showDate = true)
+                }
+                HorizontalDivider(thickness = 0.5.dp)
+            }
+            if (index == 1) item { OutlinedButton(onClick = { generate(true, path = "${newsPath()}/index.html") }, Modifier.padding(16.dp)) { Text(ui("Latest three news items")) } }
+        }
+    }
+
+    @Composable
+    private fun HostingTools() {
             Column(Modifier.padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Card(colors = CardDefaults.cardColors(containerColor = if (hostingServer != null)
                     MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant),
@@ -560,50 +610,6 @@ class MainActivity : ComponentActivity() {
                 if (busy) CircularProgressIndicator()
                 Text(ui("Credentials and trusted SFTP keys are encrypted with Android Keystore. FTPS validates the server certificate; SFTP requires a trusted server key."))
             }
-            return
-        }
-        if (tab == 3) {
-            Changes()
-            return
-        }
-        val listKey = if (tab == 0) "pages" else "news"
-        val records = project?.optJSONArray(listKey)?.records() ?: emptyList()
-        val listState = rememberLazyListState()
-        val measurer = rememberTextMeasurer()
-        val density = LocalDensity.current
-        val bodyStyle = MaterialTheme.typography.bodyLarge
-        val smallStyle = MaterialTheme.typography.bodySmall
-        val screenWidth = LocalConfiguration.current.screenWidthDp.dp
-        key(revision) {
-            val rows = ArrayList<PageRow>()
-            fun collect(collection: JSONArray, depth: Int, prefix: String) {
-                for (index in 0 until collection.length()) {
-                    val record = collection.getJSONObject(index)
-                    val path = prefix + record.optString("slug")
-                    rows.add(PageRow(record, collection, index, depth, path))
-                    if (tab == 0) collect(array(record, "children"), depth + 1, "$path/")
-                }
-            }
-            project?.optJSONArray(listKey)?.let { collect(it, 0, "") }
-            // Remove / Move up sit right after the longest title and slug.
-            val labelWidth = with(density) {
-                rows.maxOfOrNull { row ->
-                    val title = if (tab == 0) row.record.optString("menuTitle", "Page") else row.record.optString("title").ifEmpty { "Untitled" }
-                    val titleWidth = measurer.measure(title, bodyStyle).size.width
-                    val slugWidth = if (tab == 0) measurer.measure(row.path, smallStyle).size.width else 0
-                    (titleWidth + slugWidth).toDp() + 24.dp * row.depth + 40.dp
-                } ?: 0.dp
-            }.coerceAtMost(screenWidth - 280.dp).coerceAtLeast(80.dp)
-            LazyColumn(state = listState) {
-                items(rows.size, key = { rows[it].record.getString("id") }) { index ->
-                    val row = rows[index]
-                    RowEntry(row.record, row.collection, row.index, if (tab == 0) "page" else "news", row.depth,
-                        if (tab == 0) row.path else null, labelWidth)
-                    HorizontalDivider(thickness = 0.5.dp)
-                }
-                if (tab == 1) item { OutlinedButton(onClick = { generate(true, path = "${newsPath()}/index.html") }, Modifier.padding(16.dp)) { Text(ui("Latest three news items")) } }
-            }
-        }
     }
 
     @Composable
@@ -759,6 +765,8 @@ class MainActivity : ComponentActivity() {
         savedContent = null; publishedContent = null
         drafts.markSaved(ContentDrafts.Snapshot(emptyMap(), null))
         ready = false
+        tab = 0
+        for (index in listTitles.indices) { listTitles[index] = ""; listDates[index] = "" }
     }
 
     @Composable
@@ -787,51 +795,118 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun Settings() {
+    private fun Users() {
         Column(Modifier.padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            if (role == "admin") {
-                var username by remember { mutableStateOf("") }
-                var issuedLink by remember { mutableStateOf<String?>(null) }
-                var qr by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
-                OutlinedTextField(username, { username = it }, label = { Text("New editor username") }, singleLine = true, enabled = !busy)
-                OutlinedButton(onClick = {
-                    val account = username.trim()
-                    busy = true
-                    worker.execute {
-                        runCatching { store.api.invite(account, "editor") }.fold(onSuccess = { invitation -> runOnUiThread {
-                            busy = false; username = ""; qr = null; issuedLink = invitation
-                            generator.evaluateJavascript("window.WebeasyGenerator.invitationQR(${JSONObject.quote(invitation)})") { response ->
-                                val image = runCatching {
-                                    val result = JSONObject(JSONTokener(response).nextValue() as String)
-                                    val png = android.util.Base64.decode(result.getString("png"), android.util.Base64.DEFAULT)
-                                    BitmapFactory.decodeByteArray(png, 0, png.size)
-                                }.getOrNull()
-                                if (issuedLink == invitation) qr = image
-                            }
-                        } }, onFailure = { error -> runOnUiThread { busy = false; status = error.message ?: "Cannot create invitation." } })
+            var users by remember { mutableStateOf<JSONObject?>(null) }
+            var remove by remember { mutableStateOf<String?>(null) }
+            var inviteRole by remember { mutableStateOf("editor") }
+            val admin = ui("Admin")
+            val editor = ui("Editor")
+            val viewer = ui("Viewer")
+            fun roleLabel(role: String) = when (role) { "admin" -> admin; "editor" -> editor; else -> viewer }
+            fun refresh(operation: (SharedApi) -> JSONObject = { it.users() }) {
+                if (busy) return
+                val api = store.api
+                busy = true
+                worker.execute {
+                    val result = runCatching { operation(api) }
+                    runOnUiThread {
+                        busy = false
+                        result.onSuccess { users = it }
+                            .onFailure { status = it.message ?: "Cannot load users." }
                     }
-                }, enabled = ready && !busy && username.isNotBlank()) { Text("Create invitation") }
-                issuedLink?.let { link ->
-                    AlertDialog(onDismissRequest = { issuedLink = null; qr = null },
-                        title = { Text("Webeasy invitation") },
-                        text = {
-                            Column {
-                                qr?.let { Image(it.asImageBitmap(), "Invitation QR code", Modifier.fillMaxWidth().aspectRatio(1f)) }
-                                Text("Scan in Webeasy or share the link. It expires after 24 hours or after one use.")
-                            }
-                        },
-                        confirmButton = {
-                            Button(onClick = {
-                                val send = Intent(Intent.ACTION_SEND).apply {
-                                    type = "text/plain"
-                                    putExtra(Intent.EXTRA_TEXT, link)
-                                }
-                                startActivity(Intent.createChooser(send, "Share Webeasy invitation"))
-                            }) { Text("Share link") }
-                        },
-                        dismissButton = { TextButton(onClick = { issuedLink = null; qr = null }) { Text("Done") } })
                 }
             }
+            LaunchedEffect(Unit) { refresh() }
+            Text(ui("Users"), style = MaterialTheme.typography.titleLarge)
+            OutlinedButton(onClick = { refresh() }, enabled = !busy) { Text(ui("Refresh users")) }
+            users?.let { accountList ->
+                for (user in accountList.getJSONArray("users").records()) {
+                    val name = user.getString("username")
+                    val userRole = user.getString("role")
+                    key(name) {
+                        Text(name, style = MaterialTheme.typography.titleMedium)
+                        if (name == accountList.getString("currentUser")) Text(roleLabel(userRole))
+                        else {
+                            var expanded by remember { mutableStateOf(false) }
+                            Box {
+                                OutlinedButton(onClick = { expanded = true }, enabled = !busy) { Text(roleLabel(userRole)) }
+                                DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                                    for (choice in listOf("admin", "editor", "viewer")) {
+                                        DropdownMenuItem(text = { Text(roleLabel(choice)) }, onClick = {
+                                            expanded = false
+                                            if (choice != userRole) refresh { it.updateUser(name, choice) }
+                                        })
+                                    }
+                                }
+                            }
+                            TextButton(onClick = { remove = name }, enabled = !busy) { Text(ui("Remove user")) }
+                        }
+                        HorizontalDivider()
+                    }
+                }
+            }
+            remove?.let { name ->
+                AlertDialog(onDismissRequest = { remove = null }, title = { Text(ui("Remove user?")) },
+                    text = { Text(name + "\n" + ui("This removes site access and signs the user out on all devices.")) },
+                    confirmButton = { TextButton(onClick = { remove = null; refresh { it.updateUser(name, null) } }) { Text(ui("Remove user")) } },
+                    dismissButton = { TextButton(onClick = { remove = null }) { Text(ui("Cancel")) } })
+            }
+            Text(ui("Invite user"), style = MaterialTheme.typography.titleMedium)
+            var username by remember { mutableStateOf("") }
+            var issuedLink by remember { mutableStateOf<String?>(null) }
+            var qr by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
+            OutlinedTextField(username, { username = it }, label = { Text(ui("Username")) }, singleLine = true, enabled = !busy)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (choice in listOf("editor", "viewer")) {
+                    FilterChip(selected = inviteRole == choice, onClick = { inviteRole = choice },
+                        label = { Text(roleLabel(choice)) }, enabled = !busy)
+                }
+            }
+            OutlinedButton(onClick = {
+                val account = username.trim()
+                val access = inviteRole
+                busy = true
+                worker.execute {
+                    runCatching { store.api.invite(account, access) }.fold(onSuccess = { invitation -> runOnUiThread {
+                        busy = false; username = ""; qr = null; issuedLink = invitation
+                        generator.evaluateJavascript("window.WebeasyGenerator.invitationQR(${JSONObject.quote(invitation)})") { response ->
+                            val image = runCatching {
+                                val result = JSONObject(JSONTokener(response).nextValue() as String)
+                                val png = android.util.Base64.decode(result.getString("png"), android.util.Base64.DEFAULT)
+                                BitmapFactory.decodeByteArray(png, 0, png.size)
+                            }.getOrNull()
+                            if (issuedLink == invitation) qr = image
+                        }
+                    } }, onFailure = { error -> runOnUiThread { busy = false; status = error.message ?: "Cannot create invitation." } })
+                }
+            }, enabled = ready && !busy && username.isNotBlank()) { Text(ui("Create invitation")) }
+            issuedLink?.let { link ->
+                AlertDialog(onDismissRequest = { issuedLink = null; qr = null },
+                    title = { Text("Webeasy invitation") },
+                    text = {
+                        Column {
+                            qr?.let { Image(it.asImageBitmap(), "Invitation QR code", Modifier.fillMaxWidth().aspectRatio(1f)) }
+                            Text("Scan in Webeasy or share the link. It expires after 24 hours or after one use.")
+                        }
+                    },
+                    confirmButton = {
+                        Button(onClick = {
+                            val send = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_TEXT, link)
+                            }
+                            startActivity(Intent.createChooser(send, "Share Webeasy invitation"))
+                        }) { Text("Share link") }
+                    },
+                    dismissButton = { TextButton(onClick = { issuedLink = null; qr = null }) { Text("Done") } })
+            }
+        }
+    }
+
+    @Composable
+    private fun Settings() {
+        Column(Modifier.padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             var confirmSignOut by remember { mutableStateOf(false) }
             OutlinedButton(onClick = { if (revision != savedMark) confirmSignOut = true else signOut() }, enabled = !busy) {
                 Text("Sign out")
@@ -880,6 +955,7 @@ class MainActivity : ComponentActivity() {
             }
             OutlinedButton(onClick = { screens.add(Screen("templates")) }, enabled = ready && !busy) { Text(ui("Templates")) }
             if (advancedUI) {
+                OutlinedButton(onClick = { screens.add(Screen("hosting")) }, enabled = !busy) { Text(ui("Hosting tools")) }
                 OutlinedButton(onClick = { screens.add(Screen("customization")) }, enabled = ready && !busy) { Text(ui("Export / load templates and assets")) }
                 OutlinedButton(onClick = { screens.add(Screen("backups")); refreshBackups() }, enabled = ready && !busy) { Text(ui("Backups")) }
             }
@@ -1245,7 +1321,8 @@ class MainActivity : ComponentActivity() {
 
     @OptIn(ExperimentalLayoutApi::class)
     @Composable
-    private fun RowEntry(record: JSONObject, collection: JSONArray, index: Int, kind: String, depth: Int = 0, path: String? = null, labelWidth: androidx.compose.ui.unit.Dp = 0.dp) {
+    private fun RowEntry(record: JSONObject, collection: JSONArray, index: Int, kind: String, depth: Int = 0, path: String? = null,
+                         allowMove: Boolean = true, showDate: Boolean = false) {
         var confirmRemove by remember(record.getString("id")) { mutableStateOf(false) }
         val label = if (kind == "page") record.optString("menuTitle", "Page")
             else record.optString("title").ifEmpty { record.optString("heading").ifEmpty { "Aside" } }
@@ -1255,13 +1332,16 @@ class MainActivity : ComponentActivity() {
             dismissButton = { OutlinedButton(onClick = { confirmRemove = false }) { Text(ui("Cancel")) } })
         Row(Modifier.fillMaxWidth().clickable { screens.add(Screen(kind, record)) }
             .padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Row(Modifier.width(labelWidth).padding(start = 24.dp * depth), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            Column(Modifier.weight(1f).padding(start = 12.dp * depth.coerceAtMost(3))) {
+                Text(label, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (path != null) Text(path, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (showDate && record.optString("date").isNotBlank()) {
+                    Text(record.optString("date"), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
             TextButton(onClick = { confirmRemove = true }, contentPadding = PaddingValues(horizontal = 8.dp)) { Text(ui("Remove")) }
-            TextButton(onClick = {
+            if (allowMove) TextButton(onClick = {
                 if (index > 0) {
                     val previous = collection.getJSONObject(index - 1)
                     collection.put(index - 1, record); collection.put(index, previous); changed()

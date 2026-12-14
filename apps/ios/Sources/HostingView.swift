@@ -84,7 +84,7 @@ struct HostingView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        Group {
             Form {
                 Section("Hosting setup") {
                     if let hostingServer {
@@ -154,8 +154,8 @@ struct HostingView: View {
                 Text(ui(model.status))
                 Text("Credentials and trusted SFTP keys are kept in Keychain. FTPS validates the server certificate; SFTP requires a trusted server key.")
             }
-            .navigationTitle("Hosting")
-.globalActions(model)
+            .navigationTitle("Hosting tools")
+            .globalActions(model)
             .task {
                 if let data = HostingCredentials.load(),
                    let destination = try? JSONDecoder().decode(HostingDestination.self, from: data) {
