@@ -16,6 +16,7 @@
     <string name="ui_7b68fe551085" formatted="false">"After"</string>
     <string name="ui_b53f3ff91b5b" formatted="false">"Alternative text"</string>
     <string name="ui_98b7abb057c4" formatted="false">"Alternative text (images)"</string>
+    <string name="ui_5e7de49a40c3" formatted="false">"Any time"</string>
     <string name="ui_b99a17e406e5" formatted="false">"Asides"</string>
     <string name="ui_d95082a2ee57" formatted="false">"Author"</string>
     <string name="ui_2dc783e6b491" formatted="false">"Author (optional)"</string>
@@ -60,13 +61,14 @@
     <string name="ui_731b1cc2bf2c" formatted="false">"Cover selected"</string>
     <string name="ui_90db7568974d" formatted="false">"Covers must be at least 1200 pixels wide. Optional resizing and JPEG quality are available."</string>
     <string name="ui_a6612262af01" formatted="false">"Create invitation"</string>
+    <string name="ui_d70b9e24bca2" formatted="false">"Created"</string>
     <string name="ui_00371943ad84" formatted="false">"Current content compared with the last local save."</string>
     <string name="ui_2b577cfcc5e1" formatted="false">"Current content compared with the last successful publish recorded on this device. This does not inspect the server."</string>
     <string name="ui_bc0a81c284e6" formatted="false">"Current homepage"</string>
     <string name="ui_494ca78f7374" formatted="false">"Custom"</string>
     <string name="ui_d2ac81e19e4d" formatted="false">"Custom (enter below)"</string>
     <string name="ui_99c40ab40592" formatted="false">"Date"</string>
-    <string name="ui_742d98cd3f28" formatted="false">"Date (YYYY-MM or YYYY-MM-DD)"</string>
+    <string name="ui_ca996f22e33e" formatted="false">"Date field"</string>
     <string name="ui_e2d0a54968ea" formatted="false">"Delete"</string>
     <string name="ui_a2e20a335700" formatted="false">"Delete account"</string>
     <string name="ui_e3b4e711266e" formatted="false">"Delete your account?"</string>
@@ -91,6 +93,8 @@
     <string name="ui_65468bf1ee7f" formatted="false">"Exported snapshot excludes newer edits."</string>
     <string name="ui_39683429d3b8" formatted="false">"Figure details"</string>
     <string name="ui_340445ea899c" formatted="false">"File basename (optional)"</string>
+    <string name="ui_5514caeceda5" formatted="false">"Filter by date and time"</string>
+    <string name="ui_f28830d869e6" formatted="false">"Filter by time"</string>
     <string name="ui_b34f17f02ecf" formatted="false">"Heading"</string>
     <string name="ui_7e9cec094149" formatted="false">"Heading (optional)"</string>
     <string name="ui_3291955e9005" formatted="false">"Heading 2"</string>
@@ -101,6 +105,7 @@
     <string name="ui_1aa4cb0bcca7" formatted="false">"Image"</string>
     <string name="ui_d7a4adbd0506" formatted="false">"Image details"</string>
     <string name="ui_dcfd4ca9f766" formatted="false">"Image optimization (optional)"</string>
+    <string name="ui_bbc271e33e45" formatted="false">"Include the whole month"</string>
     <string name="ui_e767deee633e" formatted="false">"Inline code"</string>
     <string name="ui_20feb70ee1b6" formatted="false">"Insert figure"</string>
     <string name="ui_cf3a92dadb38" formatted="false">"Insert image"</string>
@@ -113,6 +118,7 @@
     <string name="ui_11639f4f0abb" formatted="false">"Join server"</string>
     <string name="ui_ed586a307c9c" formatted="false">"JPEG quality (%, optional)"</string>
     <string name="ui_615e54d4d3a0" formatted="false">"Landing page"</string>
+    <string name="ui_382ac5f308f7" formatted="false">"Last updated"</string>
     <string name="ui_a4844df1110e" formatted="false">"Latest three news items"</string>
     <string name="ui_d21708814646" formatted="false">"Leave blank for an automatic name. Use letters, numbers, hyphens, or underscores, without an extension. Duplicate names get a number."</string>
     <string name="ui_eefbb3f5a4e9" formatted="false">"Leave both blank for normal import without optional optimization. Width preserves proportions and never enlarges images. Resized JPEG uses 85% quality unless specified; PNG stays lossless and keeps transparency. Animated images must be imported unchanged."</string>
@@ -218,9 +224,11 @@
     <string name="ui_5d97227d213f" formatted="false">"Take a QR picture"</string>
     <string name="ui_142aae58ee55" formatted="false">"The operation failed."</string>
     <string name="ui_8b087a68d6e0" formatted="false">"This removes site access and signs the user out on all devices."</string>
+    <string name="ui_33b93476cf59" formatted="false">"Time"</string>
     <string name="ui_7e8cd2056da7" formatted="false">"Title"</string>
     <string name="ui_02f843261112" formatted="false">"Underline"</string>
     <string name="ui_a8283ade3185" formatted="false">"Undo"</string>
+    <string name="ui_b764cdc0eab7" formatted="false">"Unknown"</string>
     <string name="ui_ebea946783e2" formatted="false">"Unordered list"</string>
     <string name="ui_b6e073104335" formatted="false">"Unpublished"</string>
     <string name="ui_6250d5725dda" formatted="false">"Unsaved"</string>

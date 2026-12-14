@@ -180,7 +180,7 @@ try {
     if ($route === 'project' && $method === 'GET') {
         for ($attempt = 0; $attempt < 3; $attempt++) {
             $revision = $store->revision();
-            $project = $store->project();
+            $project = $store->project() + ['contentTimes' => $store->contentTimes()];
             if ($revision === $store->revision()) {
                 putTag($revision);
                 respond($project);

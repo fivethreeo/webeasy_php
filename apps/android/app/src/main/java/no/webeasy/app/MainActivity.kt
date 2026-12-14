@@ -20,6 +20,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -33,6 +34,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -42,6 +44,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.FileProvider
 import androidx.webkit.WebViewAssetLoader
 import com.google.mlkit.vision.barcode.BarcodeScanning
@@ -56,7 +60,15 @@ import java.io.File
 import java.net.URLConnection
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
+import java.time.YearMonth
+import java.time.ZoneId
 import java.time.ZoneOffset
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import java.time.temporal.ChronoUnit
+import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.Executors
 import kotlinx.coroutines.CancellationException
@@ -80,7 +92,8 @@ class MainActivity : ComponentActivity() {
     private var busy by mutableStateOf(false)
     private var tab by mutableIntStateOf(0)
     private val listTitles = mutableStateListOf("", "")
-    private val listDates = mutableStateListOf("", "")
+    private val listDates = mutableStateListOf<ContentDateFilter?>(null, null)
+    private var contentTimes by mutableStateOf<JSONObject?>(null)
     private val screens = mutableStateListOf<Screen>()
     private var pendingMedia: PendingMedia? = null
     private var pendingMediaDetails by mutableStateOf<PendingMediaDetails?>(null)
@@ -386,16 +399,22 @@ class MainActivity : ComponentActivity() {
         val index = if (tab == 0) 0 else 1
         val listKey = if (index == 0) "pages" else "news"
         val title = listTitles[index].trim()
-        val date = listDates[index].trim()
-        val filtering = title.isNotEmpty() || date.isNotEmpty()
+        val date = listDates[index]
+        val filtering = title.isNotEmpty() || date != null
+        var pickingDate by remember(index) { mutableStateOf(false) }
+        val locale = LocalConfiguration.current.locales[0]
         val listState = rememberLazyListState()
         val rows = ArrayList<PageRow>()
+        val kind = if (index == 0) "page" else "news"
+        fun timestamp(record: JSONObject) = date?.let { contentTimestamp(record, kind, it.field) }
         fun collect(collection: JSONArray, depth: Int, prefix: String) {
             for (position in 0 until collection.length()) {
                 val record = collection.getJSONObject(position)
                 val path = prefix + record.optString("slug")
                 if ((title.isEmpty() || listOf("title", "menuTitle").any { record.optString(it).contains(title, ignoreCase = true) })
-                    && record.optString("date").startsWith(date)) rows.add(PageRow(record, collection, position, depth, path))
+                    && (date == null || timestamp(record)?.let { date.matches(it) } == true)) {
+                    rows.add(PageRow(record, collection, position, depth, path))
+                }
                 if (index == 0) collect(array(record, "children"), depth + 1, "$path/")
             }
         }
@@ -405,21 +424,124 @@ class MainActivity : ComponentActivity() {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(listTitles[index], { listTitles[index] = it }, singleLine = true,
                         label = { Text(ui("Search titles")) }, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(listDates[index], { listDates[index] = it }, singleLine = true,
-                        label = { Text(ui("Date (YYYY-MM or YYYY-MM-DD)")) }, modifier = Modifier.fillMaxWidth())
-                    if (filtering) TextButton(onClick = { listTitles[index] = ""; listDates[index] = "" }) { Text(ui("Clear filters")) }
+                    OutlinedButton(onClick = { pickingDate = true }) {
+                        val label = ui("Filter by date and time")
+                        val selection = date?.let {
+                            val format = if (it.wholeMonth) DateTimeFormatter.ofPattern("LLLL yyyy", locale)
+                                else DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale)
+                            val time = if (!it.wholeMonth && it.time != null) " ${it.time.format(timeFormatter(locale))}" else ""
+                            "${ui(it.field.label)}: ${it.day.format(format)}$time"
+                        }
+                        Text(if (selection == null) label else "$label: $selection")
+                    }
+                    if (filtering) TextButton(onClick = { listTitles[index] = ""; listDates[index] = null }) { Text(ui("Clear filters")) }
                 }
             }
             if (filtering && rows.isEmpty()) item { Text(ui("No matching items."), Modifier.padding(16.dp)) }
             items(rows.size, key = { rows[it].record.getString("id") }) { position ->
                 val row = rows[position]
                 key(revision) {
-                    RowEntry(row.record, row.collection, row.index, if (index == 0) "page" else "news", row.depth,
-                        if (index == 0) row.path else null, allowMove = !filtering, showDate = true)
+                    val displayedDate = timestamp(row.record)?.format(timestampFormatter(locale))
+                        ?: row.record.optString("date")
+                    RowEntry(row.record, row.collection, row.index, kind, row.depth,
+                        if (index == 0) row.path else null, allowMove = !filtering, displayedDate = displayedDate)
                 }
                 HorizontalDivider(thickness = 0.5.dp)
             }
             if (index == 1) item { OutlinedButton(onClick = { generate(true, path = "${newsPath()}/index.html") }, Modifier.padding(16.dp)) { Text(ui("Latest three news items")) } }
+        }
+        if (pickingDate) {
+            ContentDatePicker(date, onCancel = { pickingDate = false }, onSelect = {
+                listDates[index] = it
+                pickingDate = false
+            })
+        }
+    }
+
+    private enum class TimestampField(val key: String, val label: String) {
+        Created("createdAt", "Created"), Updated("updatedAt", "Last updated")
+    }
+
+    private data class ContentDateFilter(val day: LocalDate, val wholeMonth: Boolean, val field: TimestampField, val time: LocalTime?) {
+        fun matches(stamp: ZonedDateTime): Boolean =
+            if (wholeMonth) YearMonth.from(stamp) == YearMonth.from(day)
+            else stamp.toLocalDate() == day && (time == null || stamp.toLocalTime().truncatedTo(ChronoUnit.MINUTES) == time)
+    }
+
+    private fun contentTimestamp(record: JSONObject, kind: String, field: TimestampField): ZonedDateTime? {
+        val millis = contentTimes?.optJSONObject("$kind:${record.getString("id")}")?.optLong(field.key, -1L) ?: -1L
+        return if (millis < 0) null else Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault())
+    }
+
+    private fun timeFormatter(locale: Locale): DateTimeFormatter =
+        DateTimeFormatter.ofPattern(if (android.text.format.DateFormat.is24HourFormat(this)) "HH:mm" else "h:mm a", locale)
+
+    private fun timestampFormatter(locale: Locale): DateTimeFormatter =
+        DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT).withLocale(locale)
+
+    @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+    @Composable
+    private fun ContentDatePicker(filter: ContentDateFilter?, onCancel: () -> Unit, onSelect: (ContentDateFilter) -> Unit) {
+        var wholeMonth by remember { mutableStateOf(filter?.wholeMonth ?: false) }
+        var field by remember { mutableStateOf(filter?.field ?: TimestampField.Updated) }
+        var time by remember { mutableStateOf(filter?.time) }
+        var pickingTime by remember { mutableStateOf(false) }
+        val initialDate = filter?.day ?: LocalDate.now()
+        val state = rememberDatePickerState(initialSelectedDateMillis = initialDate.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli())
+        if (pickingTime) {
+            val initial = time ?: LocalTime.now()
+            val clock = rememberTimePickerState(initial.hour, initial.minute, android.text.format.DateFormat.is24HourFormat(this))
+            Dialog(onDismissRequest = { pickingTime = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+                Surface(Modifier.padding(horizontal = 12.dp).widthIn(max = 360.dp).fillMaxWidth(),
+                    shape = MaterialTheme.shapes.extraLarge, tonalElevation = 6.dp) {
+                    Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(ui("Time"), style = MaterialTheme.typography.titleLarge)
+                        TimePicker(clock, layoutType = TimePickerLayoutType.Vertical)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = { pickingTime = false }) { Text(ui("Cancel")) }
+                            Button(onClick = { time = LocalTime.of(clock.hour, clock.minute); pickingTime = false }) { Text(ui("Select")) }
+                        }
+                    }
+                }
+            }
+            return
+        }
+        DatePickerDialog(onDismissRequest = onCancel,
+            confirmButton = {
+                Button(enabled = state.selectedDateMillis != null, onClick = {
+                    state.selectedDateMillis?.let {
+                        val day = Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()
+                        onSelect(ContentDateFilter(day, wholeMonth, field, time.takeUnless { wholeMonth }))
+                    }
+                }) { Text(ui("Select")) }
+            },
+            dismissButton = { OutlinedButton(onClick = onCancel) { Text(ui("Cancel")) } }
+        ) {
+            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+                FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TimestampField.entries.forEach { option ->
+                        FilterChip(selected = field == option, onClick = { field = option }, label = { Text(ui(option.label)) })
+                    }
+                }
+                DatePicker(state = state, showModeToggle = false, title = {
+                    Text(ui("Filter by date and time"), Modifier.padding(start = 24.dp, top = 16.dp))
+                })
+                Row(Modifier.fillMaxWidth()
+                    .toggleable(value = wholeMonth, role = Role.Checkbox, onValueChange = { wholeMonth = it })
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = wholeMonth, onCheckedChange = null)
+                    Text(ui("Include the whole month"), Modifier.padding(start = 12.dp))
+                }
+                if (!wholeMonth) {
+                    FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        val selectedTime = time?.format(timeFormatter(LocalConfiguration.current.locales[0]))
+                        OutlinedButton(onClick = { pickingTime = true }) { Text(selectedTime ?: ui("Filter by time")) }
+                        if (time != null) TextButton(onClick = { time = null }) { Text(ui("Any time")) }
+                    }
+                }
+            }
         }
     }
 
@@ -499,7 +621,7 @@ class MainActivity : ComponentActivity() {
                     invitationLink = ""; joining = false
                     drafts.markSaved(drafts.capture(content))
                     savedContent = content.toString(); publishedContent = published
-                    project = content; catalog = examples
+                    project = content; catalog = examples; contentTimes = content.optJSONObject("contentTimes")
                     savedMark = revision
                     status = "Connected to the shared site."
                     busy = false
@@ -545,12 +667,12 @@ class MainActivity : ComponentActivity() {
     private fun clearSession(message: String) {
         sessionStore = null
         screens.clear(); automaticSlugs.clear()
-        project = null; catalog = null; role = ""; status = message
+        project = null; catalog = null; contentTimes = null; role = ""; status = message
         savedContent = null; publishedContent = null
         drafts.markSaved(ContentDrafts.Snapshot(emptyMap(), null))
         ready = false
         tab = 0
-        for (index in listTitles.indices) { listTitles[index] = ""; listDates[index] = "" }
+        for (index in listTitles.indices) { listTitles[index] = ""; listDates[index] = null }
     }
 
     @Composable
@@ -830,7 +952,7 @@ class MainActivity : ComponentActivity() {
     @OptIn(ExperimentalLayoutApi::class)
     @Composable
     private fun RowEntry(record: JSONObject, collection: JSONArray, index: Int, kind: String, depth: Int = 0, path: String? = null,
-                         allowMove: Boolean = true, showDate: Boolean = false) {
+                         allowMove: Boolean = true, displayedDate: String = "") {
         var confirmRemove by remember(record.getString("id")) { mutableStateOf(false) }
         val label = if (kind == "page") record.optString("menuTitle", "Page")
             else record.optString("title").ifEmpty { record.optString("heading").ifEmpty { "Aside" } }
@@ -844,8 +966,8 @@ class MainActivity : ComponentActivity() {
                 Text(label, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (path != null) Text(path, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (showDate && record.optString("date").isNotBlank()) {
-                    Text(record.optString("date"), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (displayedDate.isNotBlank()) {
+                    Text(displayedDate, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             TextButton(onClick = { confirmRemove = true }, contentPadding = PaddingValues(horizontal = 8.dp)) { Text(ui("Remove")) }
@@ -888,6 +1010,13 @@ class MainActivity : ComponentActivity() {
                 }
                 item { NativeText(record, "slug", "Slug", screen.kind) }
                 item { OutlinedButton(onClick = { dateDialog = true }) { Text("Date: ${record.getString("date")}") } }
+                item {
+                    val format = timestampFormatter(LocalConfiguration.current.locales[0])
+                    TimestampField.entries.forEach { field ->
+                        val value = contentTimestamp(record, screen.kind, field)?.format(format) ?: ui("Unknown")
+                        Text("${ui(field.label)}: $value")
+                    }
+                }
             } else item { NativeText(record, "heading", if (screen.kind == "aside") "Heading (optional)" else "Heading") }
             if (screen.kind == "section") item { NativeText(record, "subheading", "Subheading (optional)") }
             if (advancedUI && screen.kind in listOf("page", "news")) item {
@@ -1008,13 +1137,14 @@ class MainActivity : ComponentActivity() {
         worker.execute {
             runCatching {
                 if (!compile) {
-                    val saved = store.save(JSONObject(draft)).toString()
+                    val saved = store.save(JSONObject(draft))
                     runOnUiThread {
                         drafts.markSaved(savedSnapshot)
                         savedMark = savedRevision
                         automaticSlugs.removeAll(savedSnapshot.records.keys)
-                        savedContent = saved
-                        publishedContent = saved
+                        contentTimes = saved.optJSONObject("contentTimes")
+                        savedContent = saved.toString()
+                        publishedContent = savedContent
                     }
                     null
                 } else {

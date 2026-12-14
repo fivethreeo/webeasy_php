@@ -173,6 +173,64 @@ final class Store {
                 $this->query('SELECT * FROM news ORDER BY date DESC, slug')->fetchAll()), 'media' => $this->media()];
     }
 
+    public function contentTimes(): object {
+        return jsonDecode($this->metadata('content_times') ?? '{}');
+    }
+
+    private function contentRecords(array $project): array {
+        $records = [];
+        $pages = function (array $items, ?string $parent) use (&$pages, &$records): void {
+            foreach ($items as $item) {
+                $children = $item['children'];
+                unset($item['children']);
+                $records['page:' . $item['id']] = [$item, $parent];
+                $pages($children, $item['id']);
+            }
+        };
+        $pages($project['pages'], null);
+        foreach ($project['news'] as $item) $records['news:' . $item['id']] = $item;
+        return $records;
+    }
+
+    public function recordContentTimes(array $previous): object {
+        $before = $this->contentRecords($previous);
+        $history = $this->contentTimes();
+        $times = new stdClass();
+        $now = (int)floor(microtime(true) * 1000);
+        foreach ($this->contentRecords($this->project()) as $key => $record) {
+            if (!isset($before[$key])) {
+                $times->$key = (object)['createdAt' => $now, 'updatedAt' => $now];
+            } elseif ($before[$key] !== $record) {
+                $times->$key = (object)['updatedAt' => $now];
+                if (isset($history->$key->createdAt)) $times->$key->createdAt = $history->$key->createdAt;
+            } elseif (isset($history->$key)) {
+                $times->$key = $history->$key;
+            }
+        }
+        $this->setMetadata('content_times', jsonEncode($times));
+        return $times;
+    }
+
+    public function restoreContentTimes(mixed $history): void {
+        if (!is_object($history)) throw new ApiError(422, 'Invalid content timestamps.');
+        $times = new stdClass();
+        foreach ($this->contentRecords($this->project()) as $key => $_) {
+            if (!isset($history->$key)) continue;
+            $record = $history->$key;
+            if (!is_object($record)) throw new ApiError(422, 'Invalid content timestamps.');
+            $entry = new stdClass();
+            foreach (['createdAt', 'updatedAt'] as $field) {
+                if (!isset($record->$field)) continue;
+                if (!is_int($record->$field) || $record->$field < 0 || $record->$field > 253402300799999) {
+                    throw new ApiError(422, 'Invalid content timestamps.');
+                }
+                $entry->$field = $record->$field;
+            }
+            $times->$key = $entry;
+        }
+        $this->setMetadata('content_times', jsonEncode($times));
+    }
+
     private function writeAsides(object $record, string $owner, string $id): void {
         foreach ($record->asides ?? [] as $position => $aside) {
             $this->insert('asides', ['id' => $aside->id, $owner . '_id' => $id,

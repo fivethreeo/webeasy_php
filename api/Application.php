@@ -131,7 +131,8 @@ function backup(Store $store, bool $inApp = true): array {
     if ($inApp && (int)$store->query('SELECT SUM(size) FROM media')->fetchColumn() > 64 * 1024 * 1024) {
         throw new ApiError(413, 'The backup is too large for an in-app transfer. Use the backup CLI.');
     }
-    return ['version' => 1, 'project' => $store->project(), 'templates' => templateSources($store), 'assets' => assetFiles($store),
+    return ['version' => 1, 'project' => $store->project() + ['contentTimes' => $store->contentTimes()],
+        'templates' => templateSources($store), 'assets' => assetFiles($store),
         'published' => ($published = $store->metadata('published_project')) ? jsonDecode($published) : null,
         'media' => (object)$store->query('SELECT id, body FROM media_data')->fetchAll(PDO::FETCH_KEY_PAIR)];
 }
@@ -152,6 +153,7 @@ function restore(Store $store, object $input): void {
         $store->insert('media_data', ['id' => $record->id, 'body' => base64_encode($bytes)]);
     }
     $store->saveProject($project);
+    $store->restoreContentTimes($input->project->contentTimes ?? new stdClass());
     $store->setMetadata('templates', jsonEncode($templates));
     $store->setMetadata('assets', jsonEncode($assets));
     $store->setMetadata('published_project', $published ? jsonEncode($published) : '');

@@ -85,7 +85,9 @@ function saveAndPublish(Store $store, int $revision, object $draft): object {
             $rendered = renderProject('compile', ['project' => $draft, 'catalog' => catalog($store)]);
             if (!mkdir("$root/$build", 0755)) throw new RuntimeException('Cannot stage publication.');
             buildPublicSite($store, "$root/$build", $rendered);
+            $previousProject = $store->project();
             $store->saveProject($rendered->project);
+            $rendered->project->contentTimes = $store->recordContentTimes($previousProject);
             $store->setMetadata('published_project', jsonEncode($rendered->project));
             if (!symlink($build, $next) || !rename($next, $current)) throw new RuntimeException('Cannot activate publication.');
             $activated = true;

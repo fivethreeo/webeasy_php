@@ -241,7 +241,11 @@ Android uses a native bottom navigation bar on phones and a left navigation rail
 on tablets (smallest window width at least 600dp), with matching outline symbols
 for Pages, News, Settings, Changes, and the admin-only Users tab. Navigation stays out of pushed
 editing screens; normal Back navigation and unsaved-change prompts are preserved.
-Pages and News can be filtered by title and by month (`YYYY-MM`) or exact date (`YYYY-MM-DD`).
+Pages and News can be filtered by title and by **Created** or **Last updated**.
+Use the calendar to match a day or an entire month, and optionally select a
+time to match a specific minute in your device's local time. Existing items
+have no creation timestamp; their last-updated timestamp starts with their first saved edit.
+The editable publication date is separate and does not affect these filters.
 The apps default to **Simple** mode and remember the choice on the device.
 Simple hides sections and covers; asides and subpages remain available.
 Switching modes never deletes hidden content. **Advanced** exposes every option.

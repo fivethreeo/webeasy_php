@@ -12,6 +12,7 @@ import time
 import unittest
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
+from uuid import uuid4
 
 import deploy_php
 
@@ -72,8 +73,9 @@ class PhpSiteTests(unittest.TestCase):
         except HTTPError as error:
             response = error
         with response:
-            self.assertEqual(response.status, expect, response.url)
-            return json.load(response) if response.headers.get_content_type() == "application/json" else response.read().decode()
+            result = json.load(response) if response.headers.get_content_type() == "application/json" else response.read().decode()
+            self.assertEqual(response.status, expect, result.get("error", response.url) if isinstance(result, dict) else response.url)
+            return result
 
     def test_deletion_revokes_sessions_and_prevents_old_backups_restoring_account(self):
         password = "integration-password"
@@ -180,3 +182,49 @@ class PhpSiteTests(unittest.TestCase):
         self.assertIn("Second live homepage", (current / "index.html").read_text())
         self.assertFalse((current / "media/used.png").exists())
         self.assertEqual(self.request("published", token=token)["project"], saved)
+
+    def test_content_timestamps_track_saved_items_and_survive_backup(self):
+        password = "integration-password"
+        self.php("manage.php", "account", "admin", "admin", text=password + "\n")
+        token = self.request("session", "POST", data={"username": "admin", "password": password})["token"]
+        project = self.request("project", token=token)
+        self.assertEqual(project["contentTimes"], {})
+        parent = next(page for page in project["pages"] if page["id"] == project["homePageId"])
+        child_id, news_id = str(uuid4()), str(uuid4())
+        parent["children"].append(dict(parent, id=child_id, title="New subpage", menuTitle="New subpage",
+                                       slug="new-subpage", children=[], asides=[], sections=[]))
+        project["news"].append(dict(project["news"][0], id=news_id, title="New article", slug="new-article",
+                                    date="2000-01-01", asides=[], sections=[]))
+        parent_key, child_key, news_key = "page:" + parent["id"], "page:" + child_id, "news:" + news_id
+        project["contentTimes"] = {child_key: {"createdAt": 0}}
+        first = self.request("project", "PUT", token=token, data=project, revision=1)["contentTimes"]
+        self.assertEqual(set(first), {child_key, news_key})
+        for key in first:
+            self.assertGreater(first[key]["createdAt"], 0)
+            self.assertEqual(first[key]["createdAt"], first[key]["updatedAt"])
+
+        project = self.request("project", token=token)
+        self.assertEqual(project["contentTimes"], first)
+        self.assertEqual(self.request("project", "PUT", token=token, data=project, revision=2)["contentTimes"], first)
+        parent = next(page for page in project["pages"] if page["id"] == project["homePageId"])
+        parent["title"] = "Edited legacy page"
+        next(child for child in parent["children"] if child["id"] == child_id)["title"] = "Edited subpage"
+        project["news"] = [item for item in project["news"] if item["id"] != news_id]
+        self.request("project", "PUT", token=token, data=project, revision=2, expect=409)
+        self.assertEqual(self.request("project", token=token)["contentTimes"], first)
+        edited = self.request("project", "PUT", token=token, data=project, revision=3)["contentTimes"]
+        self.assertEqual(set(edited), {parent_key, child_key})
+        self.assertEqual(set(edited[parent_key]), {"updatedAt"})
+        self.assertEqual(edited[child_key]["createdAt"], first[child_key]["createdAt"])
+        self.assertGreaterEqual(edited[child_key]["updatedAt"], first[child_key]["updatedAt"])
+
+        snapshot = self.root / "timestamp-backup.json"
+        snapshot.write_text(self.php("backup-s3.php", "--stdout"))
+        legacy = json.loads(snapshot.read_text())
+        self.assertEqual(legacy["project"].pop("contentTimes"), edited)
+        legacy_path = self.root / "legacy-backup.json"
+        legacy_path.write_text(json.dumps(legacy))
+        self.php("manage.php", "restore-site", str(legacy_path))
+        self.assertEqual(self.request("project", token=token)["contentTimes"], {})
+        self.php("manage.php", "restore-site", str(snapshot))
+        self.assertEqual(self.request("project", token=token)["contentTimes"], edited)

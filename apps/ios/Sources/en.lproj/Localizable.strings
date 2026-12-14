@@ -15,6 +15,7 @@
 "After" = "After";
 "Alternative text" = "Alternative text";
 "Alternative text (images)" = "Alternative text (images)";
+"Any time" = "Any time";
 "Asides" = "Asides";
 "Author" = "Author";
 "Author (optional)" = "Author (optional)";
@@ -59,13 +60,14 @@
 "Cover selected" = "Cover selected";
 "Covers must be at least 1200 pixels wide. Optional resizing and JPEG quality are available." = "Covers must be at least 1200 pixels wide. Optional resizing and JPEG quality are available.";
 "Create invitation" = "Create invitation";
+"Created" = "Created";
 "Current content compared with the last local save." = "Current content compared with the last local save.";
 "Current content compared with the last successful publish recorded on this device. This does not inspect the server." = "Current content compared with the last successful publish recorded on this device. This does not inspect the server.";
 "Current homepage" = "Current homepage";
 "Custom" = "Custom";
 "Custom (enter below)" = "Custom (enter below)";
 "Date" = "Date";
-"Date (YYYY-MM or YYYY-MM-DD)" = "Date (YYYY-MM or YYYY-MM-DD)";
+"Date field" = "Date field";
 "Delete" = "Delete";
 "Delete account" = "Delete account";
 "Delete your account?" = "Delete your account?";
@@ -90,6 +92,8 @@
 "Exported snapshot excludes newer edits." = "Exported snapshot excludes newer edits.";
 "Figure details" = "Figure details";
 "File basename (optional)" = "File basename (optional)";
+"Filter by date and time" = "Filter by date and time";
+"Filter by time" = "Filter by time";
 "Heading" = "Heading";
 "Heading (optional)" = "Heading (optional)";
 "Heading 2" = "Heading 2";
@@ -100,6 +104,7 @@
 "Image" = "Image";
 "Image details" = "Image details";
 "Image optimization (optional)" = "Image optimization (optional)";
+"Include the whole month" = "Include the whole month";
 "Inline code" = "Inline code";
 "Insert figure" = "Insert figure";
 "Insert image" = "Insert image";
@@ -112,6 +117,7 @@
 "Join server" = "Join server";
 "JPEG quality (%, optional)" = "JPEG quality (%, optional)";
 "Landing page" = "Landing page";
+"Last updated" = "Last updated";
 "Latest three news items" = "Latest three news items";
 "Leave blank for an automatic name. Use letters, numbers, hyphens, or underscores, without an extension. Duplicate names get a number." = "Leave blank for an automatic name. Use letters, numbers, hyphens, or underscores, without an extension. Duplicate names get a number.";
 "Leave both blank for normal import without optional optimization. Width preserves proportions and never enlarges images. Resized JPEG uses 85% quality unless specified; PNG stays lossless and keeps transparency. Animated images must be imported unchanged." = "Leave both blank for normal import without optional optimization. Width preserves proportions and never enlarges images. Resized JPEG uses 85% quality unless specified; PNG stays lossless and keeps transparency. Animated images must be imported unchanged.";
@@ -217,9 +223,11 @@
 "Take a QR picture" = "Take a QR picture";
 "The operation failed." = "The operation failed.";
 "This removes site access and signs the user out on all devices." = "This removes site access and signs the user out on all devices.";
+"Time" = "Time";
 "Title" = "Title";
 "Underline" = "Underline";
 "Undo" = "Undo";
+"Unknown" = "Unknown";
 "Unordered list" = "Unordered list";
 "Unpublished" = "Unpublished";
 "Unsaved" = "Unsaved";

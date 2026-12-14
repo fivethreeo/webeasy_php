@@ -15,6 +15,7 @@
 "After" = "Etter";
 "Alternative text" = "Alternativ tekst";
 "Alternative text (images)" = "Alternativ tekst (bilder)";
+"Any time" = "Alle klokkeslett";
 "Asides" = "Tilleggsinnhold";
 "Author" = "Forfatter";
 "Author (optional)" = "Forfatter (valgfritt)";
@@ -59,13 +60,14 @@
 "Cover selected" = "Forsidebilde valgt";
 "Covers must be at least 1200 pixels wide. Optional resizing and JPEG quality are available." = "Forsidebilder må være minst 1200 piksler brede. Du kan velge størrelse og JPEG-kvalitet.";
 "Create invitation" = "Opprett invitasjon";
+"Created" = "Opprettet";
 "Current content compared with the last local save." = "Nåværende innhold sammenlignet med sist lagrede innhold på enheten.";
 "Current content compared with the last successful publish recorded on this device. This does not inspect the server." = "Nåværende innhold sammenlignet med siste vellykkede publisering registrert på denne enheten. Serveren undersøkes ikke.";
 "Current homepage" = "Gjeldende startside";
 "Custom" = "Egendefinert";
 "Custom (enter below)" = "Egendefinert (skriv inn nedenfor)";
 "Date" = "Dato";
-"Date (YYYY-MM or YYYY-MM-DD)" = "Dato (ÅÅÅÅ-MM eller ÅÅÅÅ-MM-DD)";
+"Date field" = "Datofelt";
 "Delete" = "Slett";
 "Delete account" = "Slett konto";
 "Delete your account?" = "Vil du slette kontoen din?";
@@ -90,6 +92,8 @@
 "Exported snapshot excludes newer edits." = "Den eksporterte kopien inneholder ikke nyere endringer.";
 "Figure details" = "Mediedetaljer";
 "File basename (optional)" = "Filnavn uten filtype (valgfritt)";
+"Filter by date and time" = "Filtrer etter dato og tid";
+"Filter by time" = "Filtrer etter klokkeslett";
 "Heading" = "Overskrift";
 "Heading (optional)" = "Overskrift (valgfritt)";
 "Heading 2" = "Overskrift 2";
@@ -100,6 +104,7 @@
 "Image" = "Bilde";
 "Image details" = "Bildedetaljer";
 "Image optimization (optional)" = "Bildeoptimalisering (valgfritt)";
+"Include the whole month" = "Ta med hele måneden";
 "Inline code" = "Kode i teksten";
 "Insert figure" = "Sett inn medier";
 "Insert image" = "Sett inn bilde";
@@ -112,6 +117,7 @@
 "Join server" = "Bli med på serveren";
 "JPEG quality (%, optional)" = "JPEG-kvalitet (%, valgfritt)";
 "Landing page" = "Landingsside";
+"Last updated" = "Sist oppdatert";
 "Latest three news items" = "De tre siste nyhetene";
 "Leave blank for an automatic name. Use letters, numbers, hyphens, or underscores, without an extension. Duplicate names get a number." = "La feltet stå tomt for et automatisk navn. Bruk bokstaver, tall, bindestreker eller understreker uten filtype. Like navn får et nummer.";
 "Leave both blank for normal import without optional optimization. Width preserves proportions and never enlarges images. Resized JPEG uses 85% quality unless specified; PNG stays lossless and keeps transparency. Animated images must be imported unchanged." = "La begge feltene stå tomme for vanlig import uten ekstra optimalisering. Bredden bevarer proporsjonene og forstørrer aldri bilder. Skalert JPEG bruker 85% kvalitet hvis annet ikke er angitt; PNG bevarer kvalitet og gjennomsiktighet. Animerte bilder må importeres uendret.";
@@ -217,9 +223,11 @@
 "Take a QR picture" = "Ta bilde av QR-kode";
 "The operation failed." = "Operasjonen mislyktes.";
 "This removes site access and signs the user out on all devices." = "Dette fjerner tilgangen til nettstedet og logger brukeren ut på alle enheter.";
+"Time" = "Klokkeslett";
 "Title" = "Tittel";
 "Underline" = "Understreking";
 "Undo" = "Angre";
+"Unknown" = "Ukjent";
 "Unordered list" = "Punktliste";
 "Unpublished" = "Upublisert";
 "Unsaved" = "Ulagret";

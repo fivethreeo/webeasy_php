@@ -93,6 +93,7 @@ final class NativeEditorModel: NSObject, ObservableObject, WKNavigationDelegate 
     @Published var newsLabel = ""
     @Published private(set) var store: ContentStore?
     @Published var catalog: Catalog?
+    @Published private(set) var contentTimes: [String: [String: Double]] = [:]
     private var media: [[String: Any]] = []
     private let generator = WKWebView()
     private var revision = 0
@@ -127,6 +128,7 @@ final class NativeEditorModel: NSObject, ObservableObject, WKNavigationDelegate 
             }
             catalog = try Catalog.load(sources: connected.templateSources())
             savedProject = data
+            contentTimes = project["contentTimes"] as? [String: [String: Double]] ?? [:]
             publishedProject = published
             pages = (project["pages"] as? [[String: Any]] ?? []).map { ContentNode($0) }
             news = (project["news"] as? [[String: Any]] ?? []).map { ContentNode($0) }
@@ -180,7 +182,7 @@ final class NativeEditorModel: NSObject, ObservableObject, WKNavigationDelegate 
         unsaved = false
         automaticSlugs.removeAll()
         generator.stopLoading()
-        pages = []; news = []; media = []; catalog = nil; preview = nil
+        pages = []; news = []; media = []; catalog = nil; preview = nil; contentTimes = [:]
         savedNodes = [:]; savedProject = nil; publishedProject = nil
         status = message
     }
@@ -366,6 +368,9 @@ final class NativeEditorModel: NSObject, ObservableObject, WKNavigationDelegate 
                 let savedHome = homePageID
                 let draft = try JSONSerialization.data(withJSONObject: project)
                 let data = try await Task.detached { try store.save(draft) }.value
+                if let saved = try JSONSerialization.jsonObject(with: data) as? [String: Any] {
+                    contentTimes = saved["contentTimes"] as? [String: [String: Double]] ?? [:]
+                }
                 savedNodes = nodes
                 automaticSlugs.subtract(nodes.keys)
                 savedHomePageID = savedHome
@@ -400,6 +405,11 @@ final class NativeEditorModel: NSObject, ObservableObject, WKNavigationDelegate 
                 }
             } catch { status = error.localizedDescription }
         }
+    }
+
+    func contentTimestamp(_ id: String, news: Bool, field: String) -> Date? {
+        guard let millis = contentTimes["\(news ? "news" : "page"):\(id)"]?[field] else { return nil }
+        return Date(timeIntervalSince1970: millis / 1000)
     }
 
     func pagePath(_ id: String) -> String? {
@@ -521,9 +531,12 @@ struct EditorView: View {
     @State private var removeUser: SharedApi.User?
     @State private var usersStatus = ""
     @State private var pageTitle = ""
-    @State private var pageDate = ""
+    @State private var pageDate: ContentDateFilter?
     @State private var newsTitle = ""
-    @State private var newsDate = ""
+    @State private var newsDate: ContentDateFilter?
+    @State private var pickingPageDate = false
+    @State private var pickingNewsDate = false
+    @Environment(\.locale) private var locale
     @State private var issuedInvitation: IssuedInvitation?
     @State private var confirmSignOut = false
     @State private var confirmDeleteAccount = false
@@ -599,21 +612,37 @@ struct EditorView: View {
     private func contentList(news isNews: Bool, path: Binding<[ContentRoute]>) -> some View {
         let title = isNews ? $newsTitle : $pageTitle
         let date = isNews ? $newsDate : $pageDate
+        let pickingDate = isNews ? $pickingNewsDate : $pickingPageDate
         let query = title.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines)
-        let datePrefix = date.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines)
-        let filtering = !query.isEmpty || !datePrefix.isEmpty
+        let dateFilter = date.wrappedValue
+        let filtering = !query.isEmpty || dateFilter != nil
+        func timestamp(_ node: ContentNode) -> Date? {
+            guard let dateFilter else { return nil }
+            return model.contentTimestamp(node.id, news: isNews, field: dateFilter.field.rawValue)
+        }
         func matches(_ node: ContentNode) -> Bool {
-            (query.isEmpty || ["title", "menuTitle"].contains { node.fields[$0]?.localizedStandardContains(query) == true })
-                && (datePrefix.isEmpty || node.fields["date"]?.hasPrefix(datePrefix) == true)
+            guard query.isEmpty || ["title", "menuTitle"].contains(where: {
+                node.fields[$0]?.localizedStandardContains(query) == true
+            }) else { return false }
+            guard let dateFilter else { return true }
+            return timestamp(node).map { dateFilter.matches($0) } ?? false
         }
         return NavigationStack(path: path) {
             List {
                 Text(ui(model.status))
                 Section {
                     TextField("Search titles", text: title)
-                    TextField("Date (YYYY-MM or YYYY-MM-DD)", text: date).keyboardType(.numbersAndPunctuation)
+                    Button {
+                        pickingDate.wrappedValue = true
+                    } label: {
+                        LabeledContent {
+                            if let dateFilter { Text(dateFilter.label(locale: locale)) }
+                        } label: {
+                            Text("Filter by date and time")
+                        }
+                    }
                     if filtering {
-                        Button("Clear filters") { title.wrappedValue = ""; date.wrappedValue = "" }
+                        Button("Clear filters") { title.wrappedValue = ""; date.wrappedValue = nil }
                     }
                 }
                 if isNews { Button("Latest three news items") { model.site("\(model.newsPath)/index.html", export: false) } }
@@ -624,7 +653,9 @@ struct EditorView: View {
                         NavigationLink(value: ContentRoute(node: node, kind: .news)) {
                             VStack(alignment: .leading) {
                                 Text(node.fields["title"] ?? "Untitled")
-                                if let date = node.fields["date"], !date.isEmpty { Text(date).foregroundStyle(.secondary) }
+                                if let stamp = timestamp(node) {
+                                    Text(stamp, format: .dateTime.year().month().day().hour().minute()).foregroundStyle(.secondary)
+                                } else if let date = node.fields["date"], !date.isEmpty { Text(date).foregroundStyle(.secondary) }
                             }
                         }
                         .moveDisabled(filtering)
@@ -646,7 +677,9 @@ struct EditorView: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(row.node.fields["menuTitle"] ?? row.node.fields["title"] ?? "Untitled")
                                 Text(row.path).font(.caption).foregroundStyle(.secondary)
-                                if let date = row.node.fields["date"], !date.isEmpty { Text(date).foregroundStyle(.secondary) }
+                                if let stamp = timestamp(row.node) {
+                                    Text(stamp, format: .dateTime.year().month().day().hour().minute()).foregroundStyle(.secondary)
+                                } else if let date = row.node.fields["date"], !date.isEmpty { Text(date).foregroundStyle(.secondary) }
                             }
                             .padding(.leading, CGFloat(row.depth) * 20)
                         }
@@ -655,6 +688,9 @@ struct EditorView: View {
                         model.removePages(Set(offsets.map { rows[$0].node.id }))
                     }
                 }
+            }
+            .sheet(isPresented: pickingDate) {
+                ContentDatePicker(filter: date)
             }
             .navigationDestination(for: ContentRoute.self) { route in
                 let pop = {
@@ -832,11 +868,87 @@ struct EditorView: View {
         issuedInvitation = nil
         inviteUsername = ""
         inviteRole = "editor"; accounts = nil; removeUser = nil; usersStatus = ""
-        pageTitle = ""; pageDate = ""; newsTitle = ""; newsDate = ""
+        pageTitle = ""; pageDate = nil; newsTitle = ""; newsDate = nil
+        pickingPageDate = false; pickingNewsDate = false
         pageRoutes = []
         newsRoutes = []
     }
 
+}
+
+private enum ContentTimestampField: String, CaseIterable {
+    case created = "createdAt"
+    case updated = "updatedAt"
+
+    var title: String { ui(self == .created ? "Created" : "Last updated") }
+}
+
+private struct ContentDateFilter {
+    var date = Date.now
+    var wholeMonth = false
+    var includeTime = false
+    var field = ContentTimestampField.updated
+
+    func matches(_ stamp: Date) -> Bool {
+        let calendar = Calendar(identifier: .gregorian)
+        if wholeMonth { return calendar.isDate(date, equalTo: stamp, toGranularity: .month) }
+        guard calendar.isDate(date, inSameDayAs: stamp) else { return false }
+        return !includeTime || calendar.dateComponents([.hour, .minute], from: date)
+            == calendar.dateComponents([.hour, .minute], from: stamp)
+    }
+
+    func label(locale: Locale) -> String {
+        let style = Date.FormatStyle(locale: locale, calendar: Calendar(identifier: .gregorian))
+            .year().month(.wide)
+        let format = wholeMonth ? style : includeTime ? style.day().hour().minute() : style.day()
+        return "\(field.title): \(date.formatted(format))"
+    }
+}
+
+private struct ContentDatePicker: View {
+    @Environment(\.dismiss) private var dismiss
+    @Binding var filter: ContentDateFilter?
+    @State private var draft: ContentDateFilter
+
+    init(filter: Binding<ContentDateFilter?>) {
+        _filter = filter
+        _draft = State(initialValue: filter.wrappedValue ?? ContentDateFilter())
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Picker("Date field", selection: $draft.field) {
+                    ForEach(ContentTimestampField.allCases, id: \.self) { field in
+                        Text(field.title).tag(field)
+                    }
+                }
+                DatePicker("Date", selection: $draft.date, displayedComponents: .date)
+                    .datePickerStyle(.graphical)
+                    .environment(\.calendar, Calendar(identifier: .gregorian))
+                Toggle("Include the whole month", isOn: $draft.wholeMonth)
+                if !draft.wholeMonth {
+                    Toggle("Filter by time", isOn: $draft.includeTime)
+                    if draft.includeTime {
+                        DatePicker("Time", selection: $draft.date, displayedComponents: .hourAndMinute)
+                            .datePickerStyle(.wheel)
+                    }
+                }
+            }
+            .navigationTitle("Filter by date and time")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel", role: .cancel) { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Select") {
+                        if draft.wholeMonth { draft.includeTime = false }
+                        filter = draft
+                        dismiss()
+                    }
+                }
+            }
+        }
+    }
 }
 
 @MainActor
@@ -903,6 +1015,15 @@ private struct NativeContentForm: View {
                 }
                 LabeledTextField(title: "Slug", text: text("slug")).textInputAutocapitalization(.never).autocorrectionDisabled()
                 DatePicker("Date", selection: date, displayedComponents: .date)
+                ForEach(ContentTimestampField.allCases, id: \.self) { field in
+                    LabeledContent(field.title) {
+                        if let stamp = model.contentTimestamp(node.id, news: kind == .news, field: field.rawValue) {
+                            Text(stamp, format: .dateTime.year().month().day().hour().minute())
+                        } else {
+                            Text("Unknown")
+                        }
+                    }
+                }
             } else {
                 LabeledTextField(title: kind == .aside ? "Heading (optional)" : "Heading", text: text("heading"))
                 if kind == .section { LabeledTextField(title: "Subheading (optional)", text: text("subheading")) }
