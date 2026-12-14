@@ -1,0 +1,7 @@
+<header class="cluster site-header">
+  <a class="site-logo" href="{{homeHref}}" aria-label="{{t.home}}"{{#homeCurrent}} aria-current="page"{{/homeCurrent}}><img src="assets/logo.svg" width="80" height="64" alt=""></a>
+  <nav class="site-menu" aria-label="{{t.mainMenu}}"><ul class="cluster">
+    {{#menu}}{{>navigation-item}}{{/menu}}
+    <li><a href="{{t.newsPath}}/"{{#newsActive}} class="active"{{/newsActive}}{{#newsCurrent}} aria-current="page"{{/newsCurrent}}>{{t.news}}</a></li>
+  </ul></nav>
+</header>

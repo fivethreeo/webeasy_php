@@ -1,0 +1,375 @@
+{
+  "version": 1,
+  "language": "nb",
+  "newsLabel": "Dagbok",
+  "pages": [
+    {
+      "slug": "home",
+      "id": "1a051add-64c4-481c-b489-237aa50ec186",
+      "title": "Små reiser, nøye lagt merke til.",
+      "menuTitle": "Hjem",
+      "templateId": "landing-page",
+      "content": "<p>Velkommen til <strong>Fjord &amp; Fjell</strong>, en liten samling av kystnære steder, stille filmer og notater fra stien.</p><p>Bli et øyeblikk. Det finnes ingen reiserute å fullføre.</p>",
+      "date": "2026-11-27",
+      "coverMediaId": "8ad3da47-1ebd-4008-b494-d85f57d58493",
+      "coverAlt": "En norsk fjord under en brutt himmel, med lavdekte steiner i forgrunnen.",
+      "sections": [
+        {
+          "id": "cd1c30e6-38a2-54c3-9c71-90151a270a64",
+          "heading": "Ta den rolige veien",
+          "subheading": "Litt saltluft. Litt rom til å tenke.",
+          "content": "<p>Start ved vannet, vandre inn i skogen, og følg det som fanger oppmerksomheten din.</p><p><a href=\"steder/\">Utforsk stedene</a> eller <a href=\"steder/skogsstien/\">ta skogsstien</a>.</p>",
+          "asides": [
+            {
+              "id": "8bfa87cc-f0f5-5dbe-a836-a7ea4dd743d7",
+              "heading": "I felt",
+              "content": "<p>Tre landskapsbilder. En kort film. Et helt nettsted du kan gjøre til ditt eget.</p>"
+            }
+          ]
+        },
+        {
+          "id": "17b8b4e1-8cf1-543c-9c59-3bb35184acc8",
+          "heading": "Et øyeblikk i bevegelse",
+          "subheading": "Tjue sekunder ved vannet.",
+          "content": "<figure class=\"stack\"><video controls=\"\" playsinline=\"\" preload=\"metadata\" poster=\"media/misty-river-poster.jpg\"><source src=\"media/misty-river.mp4\" type=\"video/mp4\"></video><figcaption>Tåkete elv. Tjue sekunder med tåke som letter fra en stille innsjø. Film: Digitura, CC0, via Wikimedia Commons. Uten lyd.</figcaption></figure>",
+          "asides": []
+        }
+      ],
+      "asides": [],
+      "children": [],
+      "subtitle": "En feltdagbok om stille steder, enkle turer og dager ved vannet.",
+      "author": "Fjord & Fjell"
+    },
+    {
+      "slug": "steder",
+      "id": "128aee82-010b-4612-b96c-cf5f74bb67a4",
+      "title": "Steder verdt å stoppe for.",
+      "menuTitle": "Steder",
+      "templateId": "page",
+      "content": "<p>En fjord om morgenen, en sti gjennom trærne, en øy etter at solen har gledet bort. Dette er begynnelser, ikke reisemål.</p><p><a href=\"steder/skogsstien/\">Les feltguiden til skogen</a>.</p>",
+      "date": "2026-11-27",
+      "coverMediaId": "cb0ca206-af63-4039-857c-960f738e6c3c",
+      "coverAlt": "Nordlys som gløder grønt og fiolett over en stille bukt på Lofoten.",
+      "sections": [
+        {
+          "id": "c7010f73-0cde-5200-b7ed-68b8f1988df6",
+          "heading": "Morgen ved fjorden",
+          "subheading": "Blågrønt vann og litt gyllent lys.",
+          "content": "<figure class=\"stack\"><img src=\"media/fjord-morning.jpg\" alt=\"En norsk fjord under en brutt himmel, med lavdekte steiner i forgrunnen.\" loading=\"lazy\"><figcaption>Fjordmorgen. Foto: Steinar La Engeland, CC0, via Wikimedia Commons.</figcaption></figure><p>Strandlinjen er et godt sted å begynne på nytt. La formene i åsene bestemme tempoet.</p>",
+          "asides": []
+        },
+        {
+          "id": "d43d4e6b-1be0-5166-a322-a92de06e6c68",
+          "heading": "Inn i skogen",
+          "subheading": "En sti uten hast.",
+          "content": "<figure class=\"stack\"><img src=\"media/woodland-path.jpg\" alt=\"En smal asfaltert sti som slynger seg gjennom høye furutrær om høsten.\" loading=\"lazy\"><figcaption>Skogsstien. Foto: Josephine Wentholt, CC0, via Wikimedia Commons.</figcaption></figure>",
+          "asides": []
+        }
+      ],
+      "asides": [],
+      "children": [
+        {
+          "slug": "skogsstien",
+          "id": "dbe0f9a4-b75b-4e31-8842-e12c47f5735b",
+          "title": "Skogsstien",
+          "menuTitle": "Skogsstien",
+          "templateId": "reading-page",
+          "content": "<p>La hovedveien ligge. Denne lille stien følger formen på åssiden, gjennom mykt lys og mørkegrønne trær.</p>",
+          "date": "2026-11-27",
+          "coverMediaId": "4af27449-e3a9-48bd-9919-529393f4bff8",
+          "coverAlt": "En smal asfaltert sti som slynger seg gjennom høye furutrær om høsten.",
+          "sections": [
+            {
+              "id": "73da8b2d-c14d-5999-837c-0eb05cbc435c",
+              "heading": "En liten feltguide",
+              "subheading": "Legg merke til mer, bær mindre.",
+              "content": "<p>Se etter endringen i overflaten der mose møter stein. Lytt før du tar fram kameraet. En god tur trenger ikke et mål.</p>",
+              "asides": []
+            }
+          ],
+          "asides": [],
+          "children": []
+        },
+        {
+          "slug": "fjordmorgen",
+          "id": "a34a3f41-ff14-55e4-bd2d-0c96d96739eb",
+          "title": "Fjordmorgen",
+          "menuTitle": "Fjordmorgen",
+          "templateId": "reading-page",
+          "content": "<p>Før vinden våkner ligger fjorden helt stille. Gå ned til vannkanten mens lyset fortsatt er lavt, og se hvordan fjellene dobles i vannet.</p>",
+          "date": "2026-11-27",
+          "coverMediaId": "8ad3da47-1ebd-4008-b494-d85f57d58493",
+          "coverAlt": "En norsk fjord under en brutt himmel, med lavdekte steiner i forgrunnen.",
+          "sections": [
+            {
+              "id": "8ae9751a-fedf-5723-99f9-b5443f5c1229",
+              "heading": "Når du kommer dit",
+              "subheading": "Ta med termos og tid.",
+              "content": "<p>Kle deg i lag og ta med noe varmt å drikke. Det beste lyset varer sjelden mer enn en halvtime, så det lønner seg å være tidlig ute.</p>",
+              "asides": []
+            }
+          ],
+          "asides": [],
+          "children": []
+        },
+        {
+          "slug": "nordlys-pa-lofoten",
+          "id": "e1f475be-9046-57d1-8cbb-6d18b9157990",
+          "title": "Nordlys på Lofoten",
+          "menuTitle": "Nordlys",
+          "templateId": "reading-page",
+          "content": "<p>Når mørketiden kommer, våkner himmelen over Lofoten. Grønne bånd glir over bukta, og for en stund er alt annet stille.</p>",
+          "date": "2026-11-27",
+          "coverMediaId": "cb0ca206-af63-4039-857c-960f738e6c3c",
+          "coverAlt": "Nordlys som gløder grønt og fiolett over en stille bukt på Lofoten.",
+          "sections": [
+            {
+              "id": "62ba0de9-5910-534f-ba0b-66f487aa718a",
+              "heading": "Slik ser du det",
+              "subheading": "Mørke, tålmodighet og et varmt lag.",
+              "content": "<p>Finn et sted uten gatelys, la øynene venne seg til mørket, og vent. Nordlyset kommer når det vil.</p>",
+              "asides": []
+            }
+          ],
+          "asides": [],
+          "children": []
+        }
+      ]
+    },
+    {
+      "slug": "film",
+      "id": "b5b1c2ee-0fe1-4125-a898-7b61f7fa90d7",
+      "title": "Tåkete elv.",
+      "menuTitle": "Film",
+      "templateId": "reading-page",
+      "content": "<p>Tjue rolige sekunder på en tåkete innsjø. Trykk på spill av, se tåken drive over høsttrærne, og la vannet falle til ro.</p><figure class=\"stack\"><video controls=\"\" playsinline=\"\" preload=\"metadata\" poster=\"media/misty-river-poster.jpg\"><source src=\"media/misty-river.mp4\" type=\"video/mp4\"></video><figcaption>Tåkete elv. Tjue sekunder med tåke som letter fra en stille innsjø. Film: Digitura, CC0, via Wikimedia Commons. Uten lyd.</figcaption></figure>",
+      "date": "2026-11-27",
+      "sections": [],
+      "asides": [
+        {
+          "id": "bc592fde-b32e-4593-b5b8-32647fa4735d",
+          "heading": "Om filmen",
+          "content": "<p>Tjue sekunder, H.264 MP4, 1280 × 720 piksler, uten lyd. Lagret lokalt sammen med sikkerhetskopien, slik at den fungerer uten en videotjeneste fra tredjepart.</p>"
+        }
+      ],
+      "children": [],
+      "author": "Fjord & Fjell"
+    },
+    {
+      "slug": "om-oss",
+      "id": "1e1a5d7a-e41f-4469-9ad8-93f3225e3b02",
+      "title": "Et lite rom for roligere dager.",
+      "menuTitle": "Om oss",
+      "templateId": "reading-page",
+      "content": "<p>Fjord &amp; Fjell er et redigerbart demonettsted laget for Webeasy. Sidene, dagboknotatene og layoutvalgene ligger i SQLite. Bildene og filmen følger med i sikkerhetskopien.</p><p>Bildene og filmen er CC0-verk fra Wikimedia Commons: fjorden av Steinar La Engeland, skogsstien av Josephine Wentholt, nordlys over Lofoten av Johannes Groll og filmen om den tåkete elven av Digitura. Det finnes ingen kontoer, sporingsskript, eksterne skrifttyper eller innebygde videoplattformer.</p><p>Endre en overskrift, legg til et sted, bytt et bilde, eller publiser hele samlingen til ditt eget webhotell.</p>",
+      "date": "2026-11-27",
+      "coverMediaId": "4af27449-e3a9-48bd-9919-529393f4bff8",
+      "coverAlt": "En smal asfaltert sti som slynger seg gjennom høye furutrær om høsten.",
+      "sections": [
+        {
+          "id": "90de52fb-e51f-5c15-996a-fda3f3dba707",
+          "heading": "Gjør det til ditt",
+          "subheading": "Alt her er et utgangspunkt.",
+          "content": "<p>Åpne editoren for å endre sider og seksjoner. Topptekst, bunntekst og den varme grønne stilen er også lagret i databasen som tilpasninger av nettstedet.</p>",
+          "asides": []
+        }
+      ],
+      "asides": [],
+      "children": [
+        {
+          "slug": "bilder-og-lisenser",
+          "id": "1e3d3244-1929-5d18-acf5-f4a755f8ee04",
+          "title": "Bilder og lisenser",
+          "menuTitle": "Bilder og lisenser",
+          "templateId": "reading-page",
+          "content": "<p>Alle bildene og filmen på dette nettstedet er CC0-verk fra Wikimedia Commons, og kan brukes fritt.</p><ul><li>Fjordmorgen: Steinar La Engeland</li><li>Skogsstien: Josephine Wentholt</li><li>Nordlys over Lofoten: Johannes Groll</li><li>Tåkete elv: Digitura</li></ul>",
+          "date": "2026-11-27",
+          "sections": [],
+          "asides": [],
+          "children": []
+        },
+        {
+          "slug": "slik-bruker-du-nettstedet",
+          "id": "3bfbf704-0d65-5a2f-bcee-92df0d8c76f5",
+          "title": "Slik bruker du nettstedet",
+          "menuTitle": "Slik bruker du det",
+          "templateId": "reading-page",
+          "content": "<p>Dette er et demonettsted. Bytt ut tekstene, bildene og filmen med dine egne, og publiser når du er klar.</p>",
+          "date": "2026-11-27",
+          "sections": [
+            {
+              "id": "bba42f2f-504c-512b-bf6c-775d3f7462cc",
+              "heading": "Kom i gang",
+              "subheading": "Tre enkle steg.",
+              "content": "<p>Rediger en side, legg til et dagboknotat, og trykk Publiser.</p>",
+              "asides": []
+            }
+          ],
+          "asides": [],
+          "children": []
+        }
+      ],
+      "author": "Fjord & Fjell"
+    }
+  ],
+  "news": [
+    {
+      "date": "2026-11-27",
+      "slug": "en-morgen-uten-plan",
+      "id": "f691c197-4eed-4a6c-925f-c38cc4fa8d1b",
+      "title": "En morgen uten plan",
+      "content": "<p>Noen dager begynner best når det første du gjør er å se ut av vinduet. I dag var vannet nok.</p><p>Dette dagboknotatet er en del av det redigerbare demonettstedet. Behold det, endre det, eller skriv noe helt eget.</p>",
+      "shortContent": "<p>Noen dager begynner best når det første du gjør er å se ut av vinduet. I dag var vannet nok.</p>",
+      "sections": [],
+      "asides": [],
+      "coverMediaId": "8ad3da47-1ebd-4008-b494-d85f57d58493",
+      "coverAlt": "En norsk fjord under en brutt himmel, med lavdekte steiner i forgrunnen."
+    },
+    {
+      "date": "2026-11-26",
+      "slug": "a-folge-den-gronne-linjen",
+      "id": "9df3e0dc-5ae0-448b-a0f1-0c7e135dfdb2",
+      "title": "Å følge den grønne linjen",
+      "content": "<p>Stien svingte der åssiden svingte. Vi fulgte den litt lenger enn vi hadde tenkt, og var glade for det.</p><p>Dette dagboknotatet er en del av det redigerbare demonettstedet. Behold det, endre det, eller skriv noe helt eget.</p>",
+      "shortContent": "<p>Stien svingte der åssiden svingte. Vi fulgte den litt lenger enn vi hadde tenkt, og var glade for det.</p>",
+      "sections": [],
+      "asides": [],
+      "coverMediaId": "4af27449-e3a9-48bd-9919-529393f4bff8",
+      "coverAlt": "En smal asfaltert sti som slynger seg gjennom høye furutrær om høsten."
+    },
+    {
+      "date": "2026-11-25",
+      "slug": "oya-etter-solnedgang",
+      "id": "bdef40e6-4dbc-4b52-94a4-8f9560382758",
+      "title": "Øya etter solnedgang",
+      "content": "<p>Det siste lyset tilhørte øya. Et blekt fyrtårn, mørk stein og den lange blågrønne kanten av havet.</p><p>Dette dagboknotatet er en del av det redigerbare demonettstedet. Behold det, endre det, eller skriv noe helt eget.</p>",
+      "shortContent": "<p>Det siste lyset tilhørte øya. Et blekt fyrtårn, mørk stein og den lange blågrønne kanten av havet.</p>",
+      "sections": [],
+      "asides": [],
+      "coverMediaId": "cb0ca206-af63-4039-857c-960f738e6c3c",
+      "coverAlt": "Nordlys som gløder grønt og fiolett over en stille bukt på Lofoten."
+    },
+    {
+      "date": "2026-10-18",
+      "slug": "hostfarger-ved-vannet",
+      "id": "e0a0e04a-0266-5d13-bb8c-8e981c649655",
+      "title": "Høstfarger ved vannet",
+      "content": "<p>Bjørkene ga fra seg de siste gule bladene, og elva speilet alt de mistet.</p><p>Dette dagboknotatet er en del av det redigerbare demonettstedet. Behold det, endre det, eller skriv noe helt eget.</p>",
+      "shortContent": "<p>Bjørkene ga fra seg de siste gule bladene, og elva speilet alt de mistet.</p>",
+      "sections": [],
+      "asides": [],
+      "coverMediaId": "4af27449-e3a9-48bd-9919-529393f4bff8",
+      "coverAlt": "En smal asfaltert sti som slynger seg gjennom høye furutrær om høsten."
+    },
+    {
+      "date": "2026-09-06",
+      "slug": "siste-kveld-i-teltet",
+      "id": "ba58ac3f-fe42-5e9d-bae6-b6c9f33954b6",
+      "title": "Siste kveld i teltet",
+      "content": "<p>Vi pakket sammen i skumringen. Det var kaldt nok til at kaffen dampet lenge.</p><p>Dette dagboknotatet er en del av det redigerbare demonettstedet. Behold det, endre det, eller skriv noe helt eget.</p>",
+      "shortContent": "<p>Vi pakket sammen i skumringen. Det var kaldt nok til at kaffen dampet lenge.</p>",
+      "sections": [],
+      "asides": [],
+      "coverMediaId": "cb0ca206-af63-4039-857c-960f738e6c3c",
+      "coverAlt": "Nordlys som gløder grønt og fiolett over en stille bukt på Lofoten."
+    },
+    {
+      "date": "2026-06-21",
+      "slug": "sankthansaften-ved-fjorden",
+      "id": "decbdf7c-7848-56a9-bfbb-a8dfa6bc9794",
+      "title": "Sankthansaften ved fjorden",
+      "content": "<p>Natten ble aldri helt mørk. Bålet knitret, og fjorden lå blank til langt over midnatt.</p><p>Dette dagboknotatet er en del av det redigerbare demonettstedet. Behold det, endre det, eller skriv noe helt eget.</p>",
+      "shortContent": "<p>Natten ble aldri helt mørk. Bålet knitret, og fjorden lå blank til langt over midnatt.</p>",
+      "sections": [],
+      "asides": [],
+      "coverMediaId": "8ad3da47-1ebd-4008-b494-d85f57d58493",
+      "coverAlt": "En norsk fjord under en brutt himmel, med lavdekte steiner i forgrunnen."
+    },
+    {
+      "date": "2026-03-14",
+      "slug": "varen-kommer-sakte",
+      "id": "eb95bd20-7105-5792-bf68-09dc8b6fd3c7",
+      "title": "Våren kommer sakte",
+      "content": "<p>Snøen trakk seg tilbake fra sørsiden først. Under den lå gresset og ventet.</p><p>Dette dagboknotatet er en del av det redigerbare demonettstedet. Behold det, endre det, eller skriv noe helt eget.</p>",
+      "shortContent": "<p>Snøen trakk seg tilbake fra sørsiden først. Under den lå gresset og ventet.</p>",
+      "sections": [],
+      "asides": [],
+      "coverMediaId": "4af27449-e3a9-48bd-9919-529393f4bff8",
+      "coverAlt": "En smal asfaltert sti som slynger seg gjennom høye furutrær om høsten."
+    },
+    {
+      "date": "2025-12-13",
+      "slug": "morketid-og-lys",
+      "id": "e4496ecc-a8dd-50e1-bec6-591f805980e4",
+      "title": "Mørketid og lys",
+      "content": "<p>Dagene ble korte, men lyset ble ikke mindre. Det kom bare skråere inn.</p><p>Dette dagboknotatet er en del av det redigerbare demonettstedet. Behold det, endre det, eller skriv noe helt eget.</p>",
+      "shortContent": "<p>Dagene ble korte, men lyset ble ikke mindre. Det kom bare skråere inn.</p>",
+      "sections": [],
+      "asides": [],
+      "coverMediaId": "cb0ca206-af63-4039-857c-960f738e6c3c",
+      "coverAlt": "Nordlys som gløder grønt og fiolett over en stille bukt på Lofoten."
+    },
+    {
+      "date": "2025-08-23",
+      "slug": "en-dag-uten-klokke",
+      "id": "399a5cb1-2ac6-529b-a400-72fb9f3a50e2",
+      "title": "En dag uten klokke",
+      "content": "<p>Vi la bort klokkene og lot sola bestemme. Middagen ble sen, og ingen savnet den.</p><p>Dette dagboknotatet er en del av det redigerbare demonettstedet. Behold det, endre det, eller skriv noe helt eget.</p>",
+      "shortContent": "<p>Vi la bort klokkene og lot sola bestemme. Middagen ble sen, og ingen savnet den.</p>",
+      "sections": [],
+      "asides": [],
+      "coverMediaId": "8ad3da47-1ebd-4008-b494-d85f57d58493",
+      "coverAlt": "En norsk fjord under en brutt himmel, med lavdekte steiner i forgrunnen."
+    },
+    {
+      "date": "2025-05-17",
+      "slug": "forste-tur-i-aret",
+      "id": "02ce83c6-7c76-5b05-915d-ce2d08774294",
+      "title": "Første tur i året",
+      "content": "<p>Skoene var fortsatt våte fra i fjor. Likevel gikk vi ut døra og ned mot vannet.</p><p>Dette dagboknotatet er en del av det redigerbare demonettstedet. Behold det, endre det, eller skriv noe helt eget.</p>",
+      "shortContent": "<p>Skoene var fortsatt våte fra i fjor. Likevel gikk vi ut døra og ned mot vannet.</p>",
+      "sections": [],
+      "asides": [],
+      "coverMediaId": "4af27449-e3a9-48bd-9919-529393f4bff8",
+      "coverAlt": "En smal asfaltert sti som slynger seg gjennom høye furutrær om høsten."
+    }
+  ],
+  "media": [
+    {
+      "id": "8ad3da47-1ebd-4008-b494-d85f57d58493",
+      "filename": "fjord-morning.jpg",
+      "mimeType": "image/jpeg",
+      "originalName": "fjord-morning.jpg",
+      "size": 315527
+    },
+    {
+      "id": "cb0ca206-af63-4039-857c-960f738e6c3c",
+      "filename": "island-evening.jpg",
+      "mimeType": "image/jpeg",
+      "originalName": "island-evening.jpg",
+      "size": 136017
+    },
+    {
+      "id": "9b11ffee-b1d4-4866-b0bd-a67b792f8c26",
+      "filename": "misty-river-poster.jpg",
+      "mimeType": "image/jpeg",
+      "originalName": "misty-river-poster.jpg",
+      "size": 43874
+    },
+    {
+      "id": "83e85a6d-bfbd-46b0-93d8-19facddd2787",
+      "filename": "misty-river.mp4",
+      "mimeType": "video/mp4",
+      "originalName": "misty-river.mp4",
+      "size": 2085542
+    },
+    {
+      "id": "4af27449-e3a9-48bd-9919-529393f4bff8",
+      "filename": "woodland-path.jpg",
+      "mimeType": "image/jpeg",
+      "originalName": "woodland-path.jpg",
+      "size": 417875
+    }
+  ],
+  "homePageId": "1a051add-64c4-481c-b489-237aa50ec186"
+}

@@ -1,0 +1,219 @@
+{
+  "version": 1,
+  "templates": [
+    {
+      "id": "master",
+      "title": "Master template",
+      "description": "The outer HTML document shared by every published page.",
+      "file": "templates/master.html",
+      "example": { "title": "Example website", "baseHref": "./", "blocks": ["section"] }
+    },
+    {
+      "id": "page",
+      "pageLayout": true,
+      "title": "Simple page",
+      "description": "A welcoming page with a title, introduction, and content blocks.",
+      "file": "templates/page.html",
+      "example": {
+        "title": "Welcome to the coast",
+        "date": "2026-11-24",
+        "description": "Stories, photographs, and small discoveries from the shoreline.",
+        "blocks": ["text", "image", "callout", "video"]
+      }
+    },
+    {
+      "id": "landing-page",
+      "pageLayout": true,
+      "title": "Landing page",
+      "description": "A highlighted introduction followed by content, sections, and related notes.",
+      "file": "templates/landing-page.html",
+      "example": {
+        "title": "Welcome to our corner of the coast",
+        "date": "2026-11-24",
+        "blocks": ["text", "image", "section", "aside"]
+      }
+    },
+    {
+      "id": "reading-page",
+      "pageLayout": true,
+      "title": "Reading page",
+      "description": "A narrower reading layout for longer pages.",
+      "file": "templates/reading-page.html",
+      "example": {
+        "title": "Stories from the shoreline",
+        "date": "2026-11-24",
+        "blocks": ["text", "image", "callout"]
+      }
+    },
+    {
+      "id": "news",
+      "title": "News article",
+      "description": "A dated news item with short rich text, sections, and asides.",
+      "file": "templates/news.html",
+      "example": { "title": "A simpler way to publish", "date": "2026-11-24", "blocks": ["section", "aside"] }
+    },
+    {
+      "id": "news-index",
+      "title": "Latest news",
+      "description": "The three newest news items, rendered as articles.",
+      "file": "templates/news-index.html",
+      "example": { "blocks": ["text"] }
+    },
+    {
+      "id": "article",
+      "title": "Article",
+      "description": "A readable article with an author and publication date.",
+      "file": "templates/article.html",
+      "example": {
+        "title": "A slower kind of weekend",
+        "description": "Take the scenic route and leave room for the unexpected.",
+        "author": "Webeasy",
+        "date": "2026-11-24",
+        "blocks": ["image", "text", "callout"]
+      }
+    }
+  ],
+  "components": [
+    {
+      "id": "section",
+      "title": "Section",
+      "description": "An owned section with a heading, rich content, and optional asides.",
+      "file": "components/section.html",
+      "example": { "heading": "A section", "subheading": "An optional introduction", "content": "<p>Rich text belongs here.</p>" }
+    },
+    {
+      "id": "aside",
+      "title": "Aside",
+      "description": "An optional aside belonging to a page, news item, or section.",
+      "file": "components/aside.html",
+      "example": { "heading": "A related note", "content": "<h3>A related note</h3><p>An aside belongs to its parent.</p>" }
+    },
+    {
+      "id": "text",
+      "title": "Text",
+      "description": "A heading and plain-text paragraph.",
+      "file": "components/text.html",
+      "example": {
+        "heading": "Make room for a little adventure",
+        "body": "A walk by the sea, a shared meal, and a story worth remembering. Edit this text in your own project."
+      }
+    },
+      {
+        "id": "site-header", "title": "Site header", "description": "Logo and main navigation, shared by every page.",
+        "file": "components/site-header.html",
+        "example": { "homeHref": "./", "homeCurrent": true, "menu": [], "newsActive": false, "newsCurrent": false }
+      },
+      {
+        "id": "navigation-item", "title": "Menu item", "description": "A main-menu link and its active and current-page states.",
+        "file": "components/navigation-item.html",
+        "example": { "href": "about/", "menuTitle": "About", "active": true, "current": true }
+      },
+      {
+        "id": "breadcrumbs", "title": "Breadcrumbs", "description": "Ancestor links for nested pages.",
+        "file": "components/breadcrumbs.html",
+        "example": { "hasBreadcrumbs": true, "menuTitle": "Team", "breadcrumbs": [{ "href": "about/", "menuTitle": "About" }] }
+      },
+      {
+        "id": "subpage-navigation", "title": "Subpage navigation", "description": "The related-pages sidebar.",
+        "file": "components/subpage-navigation.html",
+        "example": { "hasSubpages": true, "subpages": [{ "href": "about/team/", "menuTitle": "Team", "active": true, "current": true, "children": [], "hasChildren": false }] }
+      },
+      {
+        "id": "subpage-item", "title": "Subpage item", "description": "A recursive nested-navigation link.",
+        "file": "components/subpage-item.html",
+        "example": { "href": "about/team/", "menuTitle": "Team", "active": true, "current": true, "children": [], "hasChildren": false }
+      },
+      {
+        "id": "rich-content", "title": "Rich-content wrapper", "description": "The layout around sanitized rich text.",
+        "file": "components/rich-content.html", "example": { "html": "<p>Your content, your layout.</p>" }
+      },
+      {
+        "id": "cover-image", "title": "Cover image", "description": "Cover markup for pages, stories and news summaries.",
+        "file": "components/cover-image.html", "example": { "cover": { "src": "assets/coast.svg", "alt": "Illustrated coast" } }
+      },
+      {
+        "id": "with-asides", "title": "Aside layout", "description": "The optional sidebar around content.",
+        "file": "components/with-asides.html", "example": { "hasAsides": true, "content": "<p>Main content.</p>", "asides": [{ "heading": "A note", "content": "<p>Related content.</p>" }] }
+      },
+      {
+        "id": "main-content", "title": "Main content", "description": "Rich text followed by structured sections.",
+        "file": "components/main-content.html", "example": { "html": "<p>Main content.</p>", "sections": [] }
+      },
+      {
+        "id": "body", "title": "Content body", "description": "Cover, main content and optional related notes.",
+        "file": "components/body.html", "example": { "cover": null, "content": "<p>Main content.</p>", "hasAsides": false, "asides": [] }
+      },
+      {
+        "id": "page-content", "title": "Page composition", "description": "Breadcrumbs, page layout and optional subpage navigation.",
+        "file": "components/page-content.html", "example": { "hasBreadcrumbs": false, "hasSubpages": false, "content": "<p>Page content.</p>" }
+      },
+      {
+        "id": "news-summary", "title": "News summary", "description": "A news card with title, date, optional cover and rich summary.",
+        "file": "components/news-summary.html", "example": { "href": "news/2026-11-24/example/", "title": "A new story", "date": "2026-11-24", "cover": null, "html": "<p>A short introduction.</p>" }
+      },
+      {
+        "id": "news-list", "title": "News list", "description": "Loops over recent news, with a template-controlled empty state.",
+        "file": "components/news-list.html", "example": { "items": [] }
+      },
+      {
+        "id": "news-archive", "title": "News archive", "description": "A year or month drilldown page for news, with breadcrumbs, links and articles.",
+        "file": "components/news-archive.html",
+        "example": { "title": "2026", "crumbs": [{ "label": "News", "href": "news/" }], "years": [], "items": [] }
+      },
+      {
+        "id": "news-archive-nav", "title": "News archive menu", "description": "Years and months of news, as nested lists.",
+        "file": "components/news-archive-nav.html",
+        "example": { "years": [{ "label": "2026", "href": "news/2026/", "count": 1, "months": [{ "label": "November 2026", "href": "news/2026/11/", "count": 1 }] }] }
+      },
+      {
+        "id": "news-empty", "title": "Empty news", "description": "The message shown when there are no news items.",
+        "file": "components/news-empty.html", "example": {}
+      },
+      {
+        "id": "site-footer", "title": "Site footer", "description": "An optional footer shared by every page.",
+        "file": "components/site-footer.html", "example": {}
+      },
+      {
+        "id": "section-content", "title": "Section heading and body", "description": "Generated section heading, optional introduction and body.",
+        "file": "components/section-content.html",
+        "example": { "heading": "A section", "headingId": "a-section", "subheading": "An introduction", "content": "<p>Section content.</p>" }
+      },
+      {
+        "id": "aside-content", "title": "Aside heading and body", "description": "An optional aside heading and its content.",
+        "file": "components/aside-content.html",
+        "example": { "heading": "A note", "content": "<p>Related content.</p>" }
+    },
+    {
+      "id": "image",
+      "title": "Image",
+      "description": "An image with accessible alternative text and a caption.",
+      "file": "components/image.html",
+      "example": {
+        "src": "assets/coast.svg",
+        "alt": "Illustrated coastline with hills, sea, and a setting sun",
+        "caption": "An original illustration bundled with the examples."
+      }
+    },
+    {
+      "id": "video",
+      "title": "Video",
+      "description": "A native video player with a poster and caption. Add your own video source.",
+      "file": "components/video.html",
+      "example": {
+        "poster": "assets/coast.svg",
+        "caption": "Video placeholder: supply a local video file when editing."
+      }
+    },
+    {
+      "id": "callout",
+      "title": "Callout",
+      "description": "A highlighted note with optional expandable details.",
+      "file": "components/callout.html",
+      "example": {
+        "heading": "Before you set out",
+        "body": "Bring a camera and something warm.",
+        "details": "The website's JavaScript enhances this disclosure with an expand/collapse-all button."
+      }
+    }
+  ]
+}

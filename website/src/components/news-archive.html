@@ -1,0 +1,8 @@
+<section class="stack content-blocks">
+  <nav class="breadcrumbs" aria-label="{{t.breadcrumb}}"><ol class="cluster">{{#crumbs}}<li><a href="{{href}}">{{label}}</a></li>{{/crumbs}}</ol></nav>
+  <h1>{{title}}</h1>
+  <div class="with-sidebar with-sidebar:right">
+    <div class="stack content-main">{{#items}}{{>news-summary}}{{/items}}</div>
+    <div class="stack content-asides">{{>news-archive-nav}}</div>
+  </div>
+</section>

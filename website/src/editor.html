@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self' 'wasm-unsafe-eval'; img-src 'self'; media-src 'self'; connect-src 'self'; frame-src 'none'; base-uri 'self'; object-src 'none'">
+  <title>Webeasy editor</title>
+  <link rel="stylesheet" href="assets/editor.css">
+  <script defer src="assets/editor.js"></script>
+</head>
+<body>
+  <main class="center stack editor-shell">
+    <header class="stack">
+      <h1>Webeasy</h1>
+      <p id="storage-mode">Opening local project...</p>
+      <nav class="cluster" aria-label="Examples"><a href="index.html">Templates</a><a href="showcase.html">Building blocks</a></nav>
+    </header>
+    <div class="cluster save-actions" aria-label="Saving and export">
+      <button id="save" type="button">Save</button>
+      <button id="export" type="button">Export website</button>
+    </div>
+    <div class="cluster" aria-label="Project actions">
+      <button id="add-page" type="button">Add page</button>
+      <button id="add-subpage" type="button">Add subpage</button>
+      <button id="add-news" type="button">Add news</button>
+      <button id="preview-toggle" type="button">Preview</button>
+      <button id="preview-news" type="button">Latest news</button>
+    </div>
+    <p id="status" role="status" aria-live="polite"></p>
+    <div class="with-sidebar editor-layout">
+      <nav class="stack box" aria-label="Content">
+        <details id="content-navigation">
+          <summary>Choose content</summary>
+          <div class="stack">
+            <h2>Pages</h2><p>The first top-level page is the homepage.</p><ul class="stack" id="pages"></ul>
+            <h2>News</h2><ul class="stack" id="news"></ul>
+          </div>
+        </details>
+      </nav>
+      <div class="stack">
+        <form class="stack" id="editor-form"></form>
+        <section class="stack" id="preview" aria-label="Website preview" hidden></section>
+      </div>
+    </div>
+  </main>
+  <dialog id="media-details">
+    <form class="stack" method="dialog">
+      <h2>Figure details</h2>
+      <label class="stack">File basename (optional)<input id="media-basename" type="text" maxlength="80" pattern="[A-Za-z0-9][A-Za-z0-9_\-]{0,79}" autocapitalize="none" spellcheck="false" aria-describedby="media-basename-help"></label>
+      <p id="media-basename-help">Leave blank for an automatic name. Use letters, numbers, hyphens, or underscores, without an extension. Duplicate names get a number.</p>
+      <label class="stack">Alternative text (images)<input id="media-alt" type="text"></label>
+      <div id="image-settings" class="stack">
+        <label class="stack">Common image widths<select id="image-width-preset"><option value="">None</option><option value="320">320 pixels</option><option value="400">400 pixels</option><option value="640">640 pixels</option><option value="960">960 pixels</option><option value="1280">1280 pixels</option><option value="1600">1600 pixels</option><option value="1920">1920 pixels</option><option value="2560">2560 pixels</option><option value="custom">Custom (enter below)</option></select></label>
+        <label class="stack">Maximum image width (pixels, optional)<input id="image-width" type="number" min="1" max="16384" step="1" inputmode="numeric" placeholder="1600" aria-describedby="image-settings-help"></label>
+        <label class="stack">Common JPEG qualities<select id="image-quality-preset"><option value="">None</option><option value="60">60%</option><option value="70">70%</option><option value="75">75%</option><option value="80">80%</option><option value="85">85%</option><option value="90">90%</option><option value="95">95%</option><option value="100">100%</option><option value="custom">Custom (enter below)</option></select></label>
+        <label class="stack">JPEG quality (%, optional)<input id="image-quality" type="number" min="1" max="100" step="1" inputmode="numeric" placeholder="85" aria-describedby="image-settings-help"></label>
+        <p id="image-settings-help">Leave both blank for normal import without optional optimization. Width preserves proportions and never enlarges images. Resized JPEG uses 85% quality unless specified; PNG stays lossless and keeps transparency. Animated images must be imported unchanged.</p>
+      </div>
+      <label class="stack">Caption (optional)<input id="media-caption" type="text"></label>
+      <p>MP4 is recommended for videos. Other formats depend on the viewer's browser and codecs.</p>
+      <div class="cluster"><button value="insert">Insert figure</button><button value="cancel" formnovalidate>Cancel</button></div>
+    </form>
+  </dialog>
+</body>
+</html>

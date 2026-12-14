@@ -1,0 +1,8 @@
+<section class="stack content-blocks">
+  <h1>{{t.news}}</h1>
+  {{#hasYears}}<div class="with-sidebar with-sidebar:right">
+    <div class="stack content-main">{{{content}}}</div>
+    <div class="stack content-asides">{{>news-archive-nav}}</div>
+  </div>{{/hasYears}}
+  {{^hasYears}}{{{content}}}{{/hasYears}}
+</section>
