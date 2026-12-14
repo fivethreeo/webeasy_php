@@ -47,7 +47,7 @@ class ContentStoreTest {
         .replace("    subtitle TEXT NOT NULL DEFAULT '',\n", "")
 
     @Test
-    fun versionFourMigrationAndBackupsPreservePageDetailsAndExistingNews() {
+    fun versionFourMigrationPreservesPageDetailsAndExistingNews() {
         store.close()
         context.deleteDatabase("webeasy.sqlite")
         val old = android.database.sqlite.SQLiteDatabase.openOrCreateDatabase(context.getDatabasePath("webeasy.sqlite"), null)
@@ -57,9 +57,6 @@ class ContentStoreTest {
         old.execSQL("INSERT INTO news (id,title,slug,date,short_content,content) VALUES ('story','Story','story','2026-11-01','Short','Keep the full story')")
         old.version = 4
         old.close()
-        val legacy = java.io.File(context.cacheDir, "legacy-snapshot-${java.util.UUID.randomUUID()}").apply { mkdirs() }
-        context.getDatabasePath("webeasy.sqlite").copyTo(java.io.File(legacy, "webeasy.sqlite"))
-        java.io.File(legacy, "media").mkdirs()
         store = ContentStore(context)
         val project = store.project()
         val page = project.getJSONArray("pages").getJSONObject(0)
@@ -68,21 +65,10 @@ class ContentStoreTest {
         assertEquals("Keep the full story", project.getJSONArray("news").getJSONObject(0).getString("content"))
         page.put("author", "An author").put("subtitle", "A secondary title")
         store.save(project)
-        val snapshot = store.backupSnapshot()
-        try {
-            page.put("author", "Later author")
-            store.save(project)
-            store.restoreSnapshot(snapshot)
-            store.close(); store = ContentStore(context)
-            val saved = store.project().getJSONArray("pages").getJSONObject(0)
-            assertEquals("An author", saved.getString("author"))
-            assertEquals("A secondary title", saved.getString("subtitle"))
-            store.restoreSnapshot(legacy)
-            val migrated = store.project().getJSONArray("pages").getJSONObject(0)
-            assertEquals("Old page", migrated.getString("title"))
-            assertEquals("", migrated.getString("author"))
-            assertEquals("", migrated.getString("subtitle"))
-        } finally { snapshot.deleteRecursively(); legacy.deleteRecursively() }
+        store.close(); store = ContentStore(context)
+        val saved = store.project().getJSONArray("pages").getJSONObject(0)
+        assertEquals("An author", saved.getString("author"))
+        assertEquals("A secondary title", saved.getString("subtitle"))
     }
 
     @Test
@@ -126,63 +112,6 @@ class ContentStoreTest {
         store.close(); store = ContentStore(context)
         assertEquals("Legacy site", store.project().getJSONArray("pages").getJSONObject(0).getString("title"))
         assertNull(store.templateSources())
-    }
-
-    @Test
-    fun backupRestoresDatabaseMediaAndCustomizationTogether() {
-        val project = store.project()
-        project.getJSONArray("pages").getJSONObject(0).put("title", "Backed up title")
-        store.save(project)
-        val assets = mapOf("assets/site.css" to "custom css".toByteArray(),
-            "assets/site.js" to byteArrayOf(), "assets/logo.svg" to "<svg/>".toByteArray())
-        store.saveCustomization(JSONObject().put("webeasy_templates/templates/master.html", "{{title}}"), assets)
-        java.io.File(store.mediaDirectory, "owned.bin").writeBytes(byteArrayOf(7, 8, 9))
-        val snapshot = store.backupSnapshot()
-        try {
-            project.getJSONArray("pages").getJSONObject(0).put("title", "Later title")
-            store.save(project)
-            java.io.File(store.mediaDirectory, "owned.bin").writeText("Later bytes")
-            store.restoreSnapshot(snapshot)
-            store.close()
-            store = ContentStore(context)
-            assertEquals("Backed up title", store.project().getJSONArray("pages").getJSONObject(0).getString("title"))
-            assertEquals("{{title}}", store.templateSources()!!.getString("webeasy_templates/templates/master.html"))
-            assertArrayEquals(assets.getValue("assets/site.css"), store.assetFiles().getValue("assets/site.css"))
-            assertArrayEquals(byteArrayOf(7, 8, 9), java.io.File(store.mediaDirectory, "owned.bin").readBytes())
-        } finally { snapshot.deleteRecursively() }
-    }
-
-    @Test
-    fun invalidBackupDoesNotChangeCurrentDatabaseOrMedia() {
-        val before = store.project().toString()
-        java.io.File(store.mediaDirectory, "owned.bin").writeText("Keep this")
-        val snapshot = store.backupSnapshot()
-        try {
-            java.io.File(snapshot, "webeasy.sqlite").writeText("Not SQLite")
-            assertThrows(Exception::class.java) { store.restoreSnapshot(snapshot) }
-            assertEquals(before, store.project().toString())
-            assertEquals("Keep this", java.io.File(store.mediaDirectory, "owned.bin").readText())
-        } finally { snapshot.deleteRecursively() }
-    }
-
-    @Test
-    fun startupRecoversInterruptedRestoreEvenWhenDatabaseWasAlreadyMovedBackBeforeAnotherCrash() {
-        val expected = store.project().toString()
-        java.io.File(store.mediaDirectory, "owned.bin").writeText("Original media")
-        val snapshot = store.backupSnapshot()
-        store.close()
-        val recovery = java.io.File(context.filesDir, "restore-recovery-${java.util.UUID.randomUUID()}")
-        assertTrue(snapshot.renameTo(recovery))
-        java.io.File(context.filesDir, "webeasy-restore.json").writeText(
-            JSONObject().put("recovery", recovery.name).toString())
-        context.deleteDatabase("webeasy.sqlite")
-        assertTrue(java.io.File(recovery, "webeasy.sqlite").renameTo(context.getDatabasePath("webeasy.sqlite")))
-        java.io.File(store.mediaDirectory, "owned.bin").writeText("Partially restored media")
-        store = ContentStore(context)
-        assertEquals(expected, store.project().toString())
-        assertEquals("Original media", java.io.File(store.mediaDirectory, "owned.bin").readText())
-        assertFalse(java.io.File(context.filesDir, "webeasy-restore.json").exists())
-        assertFalse(recovery.exists())
     }
 
     @Test

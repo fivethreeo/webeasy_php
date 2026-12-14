@@ -52,26 +52,6 @@ tasks.named("preBuild") {
     dependsOn(packageWebsite)
 }
 
-val publishingTests = tasks.register<Test>("testPublishingProtocols") {
-    val unitTests = tasks.named<Test>("testDebugUnitTest").get()
-    dependsOn("compileDebugUnitTestKotlin")
-    testClassesDirs = unitTests.testClassesDirs
-    classpath = unitTests.classpath + configurations.getByName("debugUnitTestRuntimeClasspath")
-    include("**/SitePublisherTest.class")
-    mustRunAfter(unitTests)
-}
-
-tasks.withType<Test>().configureEach {
-    if (name == "testDebugUnitTest") {
-        exclude("**/SitePublisherTest.class")
-        doFirst {
-            // The fixture's SFTP filesystem SPI conflicts with Robolectric's native SQLite loader.
-            classpath = classpath.filter { !it.name.startsWith("sshd-") }
-        }
-        finalizedBy(publishingTests)
-    }
-}
-
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))
     implementation("androidx.activity:activity-compose:1.10.0")
@@ -80,14 +60,10 @@ dependencies {
     implementation("androidx.webkit:webkit:1.12.1")
     implementation("androidx.documentfile:documentfile:1.0.1")
     implementation("com.google.mlkit:barcode-scanning:17.3.0")
-    implementation("commons-net:commons-net:3.12.0")
-    implementation("com.hierynomus:sshj:0.40.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
     testImplementation("junit:junit:4.13.2")
     testImplementation("androidx.compose.ui:ui-test-junit4")
     testImplementation("androidx.test:core:1.6.1")
     testImplementation("org.robolectric:robolectric:4.14.1")
-    testImplementation("org.apache.ftpserver:ftpserver-core:1.2.0")
-    testImplementation("org.apache.sshd:sshd-sftp:2.14.0")
 }

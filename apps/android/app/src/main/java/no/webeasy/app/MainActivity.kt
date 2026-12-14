@@ -86,77 +86,14 @@ class MainActivity : ComponentActivity() {
     private var pendingMediaDetails by mutableStateOf<PendingMediaDetails?>(null)
     private var pendingLinkDetails by mutableStateOf<PendingLinkDetails?>(null)
     private var pendingQRPhoto: File? = null
-    private var invitationQRScan = false
     private var invitationLink by mutableStateOf("")
     private var joining by mutableStateOf(false)
     private var joinedAccount by mutableStateOf<Pair<String, String>?>(null)
     private val drafts = ContentDrafts()
     private var pendingBack by mutableStateOf<Screen?>(null)
-    private var pendingHostKey by mutableStateOf<HostKeyApproval?>(null)
-    private var hostKeyForTemplates = false
-    private var pendingHostingAction by mutableStateOf<(() -> Unit)?>(null)
-    private val hosting by lazy { HostingCredentials(this) }
-    private var hostingStatus by mutableStateOf("")
-    private var hostingServer by mutableStateOf<String?>(null)
-    private var hostingDirectory by mutableStateOf("")
-    private var publicPathPrefix by mutableStateOf("")
-    private var uploadSubfolder by mutableStateOf("")
-    private var manualHosting by mutableStateOf(false)
-    private var manualProtocol by mutableStateOf("sftp")
-    private var manualHost by mutableStateOf("")
-    private var manualPort by mutableStateOf("22")
-    private var manualUsername by mutableStateOf("")
-    private var manualPassword by mutableStateOf("")
-    private var manualDirectory by mutableStateOf("")
-    private var savedPublicPathPrefix by mutableStateOf("")
-    private var savedUploadSubfolder by mutableStateOf("")
     private var savedContent by mutableStateOf<String?>(null)
     private var publishedContent by mutableStateOf<String?>(null)
     private val automaticSlugs = mutableSetOf<String>()
-    private val directoryTools by lazy { DirectoryTools(this) }
-    private var backupDirectory by mutableStateOf("")
-    private var backups by mutableStateOf<List<DirectoryTools.Backup>>(emptyList())
-    private var pendingRestore by mutableStateOf<DirectoryTools.Backup?>(null)
-
-    private fun loadPublishingSettings(connection: JSONObject) {
-        backups = emptyList(); pendingRestore = null; pendingHostingAction = null; pendingHostKey = null
-        hostingServer = if (connection.has("host"))
-            "${connection.getString("protocol").uppercase(java.util.Locale.ROOT)} ${connection.getString("host")}:${connection.getInt("port")}" else null
-        hostingDirectory = connection.optString("directory")
-        publicPathPrefix = connection.optString("publicPathPrefix")
-        uploadSubfolder = connection.optString("uploadSubfolder")
-        savedPublicPathPrefix = publicPathPrefix
-        savedUploadSubfolder = uploadSubfolder
-    }
-    private fun publishingSettingsChanged() = publicPathPrefix != savedPublicPathPrefix || uploadSubfolder != savedUploadSubfolder
-
-    private fun savePublishingSettings() {
-        if (!ready || busy) return
-        busy = true
-        val input = JSONObject().put("publicPathPrefix", publicPathPrefix).put("uploadSubfolder", uploadSubfolder)
-        generator.evaluateJavascript("window.WebeasyGenerator.readPublishingSettings(${JSONObject.quote(input.toString())})") { serialized ->
-            val output = runCatching { JSONObject(JSONTokener(serialized).nextValue() as String) }.getOrNull()
-            val settings = output?.optJSONObject("settings")
-            if (settings == null) {
-                hostingStatus = output?.optString("error") ?: "Cannot validate publishing settings."
-                busy = false
-                return@evaluateJavascript
-            }
-            worker.execute {
-                runCatching {
-                    val connection = hosting.load() ?: error("Import your hosting setup QR first.")
-                    connection.put("publicPathPrefix", settings.getString("publicPathPrefix"))
-                    connection.put("uploadSubfolder", settings.getString("uploadSubfolder"))
-                    hosting.save(connection)
-                    connection
-                }.fold(onSuccess = { connection -> runOnUiThread {
-                    loadPublishingSettings(connection); hostingStatus = "Publishing settings saved."; busy = false
-                } }, onFailure = { runOnUiThread {
-                    hostingStatus = it.message ?: "Cannot save publishing settings."; busy = false
-                } })
-            }
-        }
-    }
 
     private data class Screen(val kind: String, val record: JSONObject? = null, val url: String? = null, val directory: File? = null,
                               val contentKey: String? = null)
@@ -199,7 +136,7 @@ class MainActivity : ComponentActivity() {
     private val qrPicker = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) {
             runCatching { InputImage.fromFilePath(this, uri) }
-                .onSuccess { readQR(it, invitationQRScan) }.onFailure { qrStatus(invitationQRScan, "Cannot read this picture.") }
+                .onSuccess(::readInvitationQR).onFailure { status = "Cannot read this picture." }
         }
     }
     private val qrCamera = registerForActivityResult(ActivityResultContracts.TakePicture()) { success ->
@@ -207,10 +144,10 @@ class MainActivity : ComponentActivity() {
         pendingQRPhoto = null
         if (photo != null) {
             try {
-                if (success) readQR(InputImage.fromFilePath(this,
-                    FileProvider.getUriForFile(this, "$packageName.exports", photo)), invitationQRScan)
+                if (success) readInvitationQR(InputImage.fromFilePath(this,
+                    FileProvider.getUriForFile(this, "$packageName.exports", photo)))
             } catch (_: Exception) {
-                qrStatus(invitationQRScan, "Cannot read this QR picture.")
+                status = "Cannot read this QR picture."
             } finally {
                 photo.delete()
             }
@@ -221,81 +158,40 @@ class MainActivity : ComponentActivity() {
         runCatching {
             pendingQRPhoto?.delete()
             val directory = File(cacheDir, "exports").apply { mkdirs() }
-            val photo = File.createTempFile("hosting-qr-", ".jpg", directory)
+            val photo = File.createTempFile("invitation-qr-", ".jpg", directory)
             pendingQRPhoto = photo
             qrCamera.launch(FileProvider.getUriForFile(this, "$packageName.exports", photo))
         }.onFailure {
             pendingQRPhoto?.delete()
             pendingQRPhoto = null
-            qrStatus(invitationQRScan, "Camera is unavailable.")
+            status = "Camera is unavailable."
         }
     }
 
-    private fun qrStatus(invite: Boolean, message: String) {
-        if (invite) status = message else hostingStatus = message
-    }
-
-    private fun readQR(image: InputImage, invite: Boolean) {
-        qrStatus(invite, "Reading QR on this phone...")
+    private fun readInvitationQR(image: InputImage) {
+        status = "Reading QR on this phone..."
         val scanner = BarcodeScanning.getClient(BarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build())
         scanner.process(image).addOnSuccessListener(this) { codes ->
             val code = codes.singleOrNull()?.rawValue
-            if (invite) {
-                if (code != null && runCatching { SharedApi.invitation(code) }.isSuccess) {
-                    joining = true
-                    invitationLink = code
-                    status = ""
-                } else status = "Choose a picture containing one Webeasy invitation QR."
-            } else if (code == null) hostingStatus = "Choose a picture containing one Webeasy hosting setup QR."
-            else importHostingQR(code)
-        }.addOnFailureListener(this) { qrStatus(invite, "Cannot read this QR picture.") }
+            if (code != null && runCatching { SharedApi.invitation(code) }.isSuccess) {
+                joining = true
+                invitationLink = code
+                status = ""
+            } else status = "Choose a picture containing one Webeasy invitation QR."
+        }.addOnFailureListener(this) { status = "Cannot read this QR picture." }
             .addOnCompleteListener { scanner.close() }
     }
-    private fun saveManualHosting() {
-        val connection = JSONObject().put("protocol", manualProtocol).put("host", manualHost).put("port", manualPort.trim().toIntOrNull() ?: 0)
-            .put("username", manualUsername).put("password", manualPassword).put("directory", manualDirectory)
-        importHostingQR(JSONObject().put("version", 1).put("kind", "webeasy-publish").put("connection", connection).toString()) {
-            manualPassword = ""; manualHosting = false
-        }
-    }
-    private fun importHostingQR(code: String, onSaved: () -> Unit = {}) {
-        if (!ready) { hostingStatus = "Wait for the app to finish opening, then try again."; return }
-        generator.evaluateJavascript("window.WebeasyGenerator.readConnection(${JSONObject.quote(code)})") { serialized ->
-            val output = runCatching { JSONObject(JSONTokener(serialized).nextValue() as String) }.getOrNull()
-            val connection = output?.optJSONObject("connection")
-            if (connection == null) { hostingStatus = output?.optString("error") ?: "Cannot read this hosting QR."; return@evaluateJavascript }
-            worker.execute {
-                runCatching { hosting.save(connection) }.fold(
-                    onSuccess = { runOnUiThread {
-                        loadPublishingSettings(connection)
-                        hostingStatus = "Hosting added successfully."
-                        onSaved()
-                    } },
-                    onFailure = { runOnUiThread { hostingStatus = "Cannot save hosting securely." } })
-            }
-        }
-    }
-
     @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         advancedUI = getSharedPreferences("editor-ui", MODE_PRIVATE).getBoolean("advanced", false)
-        backupDirectory = getSharedPreferences("editor-ui", MODE_PRIVATE).getString("hosting-backup-directory", "") ?: ""
         tab = savedInstanceState?.getInt("selectedTab", 0)?.takeIf { it in 0..4 } ?: 0
-        savedInstanceState?.getString("hostingQRPhoto")?.takeIf {
-            it.startsWith("hosting-qr-") && it.endsWith(".jpg") && File(it).name == it
+        savedInstanceState?.getString("invitationQRPhoto")?.takeIf {
+            it.startsWith("invitation-qr-") && it.endsWith(".jpg") && File(it).name == it
         }?.let { pendingQRPhoto = File(File(cacheDir, "exports"), it) }
-        invitationQRScan = savedInstanceState?.getBoolean("invitationQRScan") == true
         generator = localWebView().apply {
             webViewClient = client(loader(), onFinished = { ready = true })
             loadUrl("$base/assets/website/generator.html")
-        }
-        worker.execute {
-            runCatching { hosting.load() }.getOrNull()?.let { connection ->
-                runOnUiThread {
-                    loadPublishingSettings(connection)
-                }
-            }
         }
         setContent {
             MaterialTheme {
@@ -304,22 +200,6 @@ class MainActivity : ComponentActivity() {
                     return@MaterialTheme
                 }
                 BackHandler(enabled = screens.isNotEmpty()) { back() }
-                pendingHostKey?.let { key ->
-                    AlertDialog(onDismissRequest = { pendingHostKey = null; pendingHostingAction = null }, title = { Text(ui("Trust SFTP server key?")) },
-                        text = { Text("${key.host}:${key.port}\n${key.fingerprint}\n" + ui("Compare this fingerprint with your server before trusting it. No password has been sent.")) },
-                        confirmButton = { Button(onClick = {
-                            runCatching {
-                                val connection = hosting.load() ?: error("Import hosting first.")
-                                check(connection.getString("host") == key.host && connection.getInt("port") == key.port)
-                                hosting.save(connection.put("_hostKeyFingerprint", key.fingerprint))
-                                pendingHostKey = null
-                                val action = pendingHostingAction
-                                pendingHostingAction = null
-                                if (action != null) action() else if (hostKeyForTemplates) loadServerTemplates()
-                            }.onFailure { status = "Cannot save the trusted server key." }
-                        }) { Text(ui(if (hostKeyForTemplates && pendingHostingAction == null) "Trust and load" else "Trust and continue")) } },
-                        dismissButton = { OutlinedButton(onClick = { pendingHostKey = null; pendingHostingAction = null }) { Text(ui("Cancel")) } })
-                }
                 pendingBack?.let { target ->
                     AlertDialog(onDismissRequest = { pendingBack = null }, title = { Text(ui("Save changes?")) },
                         text = { Text(ui("Save changes before going back? Don't save discards changes to this item.")) },
@@ -335,12 +215,6 @@ class MainActivity : ComponentActivity() {
                             OutlinedButton(onClick = { pendingBack = null }) { Text(ui("Cancel")) }
                         } })
                 }
-                pendingRestore?.let { backup ->
-                    AlertDialog(onDismissRequest = { pendingRestore = null }, title = { Text(ui("Restore this backup?")) },
-                        text = { Text(ui("This replaces the database, media, customizations and current unsaved edits. Hosting credentials are not changed.")) },
-                        confirmButton = { Button(onClick = { pendingRestore = null; restoreBackup(backup) }, enabled = !busy) { Text(ui("Restore")) } },
-                        dismissButton = { OutlinedButton(onClick = { pendingRestore = null }) { Text(ui("Cancel")) } })
-                }
                 val primaryNavigation = screens.isEmpty()
                 val tablet = LocalConfiguration.current.smallestScreenWidthDp >= 600
                 Box(Modifier.fillMaxSize()) {
@@ -348,7 +222,7 @@ class MainActivity : ComponentActivity() {
                         if (primaryNavigation && !tablet) PrimaryNavigation(rail = false, selectedTab = tab, admin = role == "admin", onSelect = { tab = it })
                     }, topBar = {
                         TopAppBar(title = { Text(screens.lastOrNull()?.record?.optString("title")?.takeIf(String::isNotEmpty)
-                            ?: if (screens.lastOrNull()?.kind == "templates") ui("Templates") else "Webeasy",
+                            ?: "Webeasy",
                             maxLines = 1, overflow = TextOverflow.Ellipsis) },
                             navigationIcon = { if (screens.isNotEmpty()) OutlinedButton(onClick = ::back,
                                 contentPadding = PaddingValues(horizontal = 12.dp)) { Text(getString(R.string.back)) } },
@@ -388,11 +262,6 @@ class MainActivity : ComponentActivity() {
                                     screen?.contentKey != null -> key(screen.record!!.getString("id"), screen.contentKey) {
                                         RichField(screen.record, screen.contentKey)
                                     }
-                                    screen?.kind == "template" -> TemplateSource(screen.record!!)
-                                    screen?.kind == "templates" -> Templates()
-                                    screen?.kind == "customization" -> Customizations()
-                                    screen?.kind == "backups" -> Backups()
-                                    screen?.kind == "hosting" -> HostingTools()
                                     screen?.record != null -> key(screen.record.getString("id")) { RecordForm(screen, revision) }
                                     else -> RootList(revision)
                                 }
@@ -418,8 +287,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
-        pendingQRPhoto?.let { outState.putString("hostingQRPhoto", it.name) }
-        outState.putBoolean("invitationQRScan", invitationQRScan)
+        pendingQRPhoto?.let { outState.putString("invitationQRPhoto", it.name) }
         outState.putInt("selectedTab", tab)
         super.onSaveInstanceState(outState)
     }
@@ -556,89 +424,6 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun HostingTools() {
-            Column(Modifier.padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Card(colors = CardDefaults.cardColors(containerColor = if (hostingServer != null)
-                    MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant),
-                    modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(ui(if (hostingServer != null) "Hosting configured" else "No hosting added"),
-                            style = MaterialTheme.typography.headlineSmall)
-                        hostingServer?.let { server ->
-                            Text(server)
-                            Text("Destination: $hostingDirectory")
-                            Text(ui("This connection is only for optional hosting tools. Saving publishes through the shared server."))
-                        } ?: Text(ui("Import your hosting setup QR. Pictures are decoded on this phone, not uploaded."))
-                        if (hostingStatus.isNotEmpty()) Text(ui(hostingStatus))
-                    }
-                }
-                Text(ui(if (hostingServer == null) "Add hosting" else "Replace hosting"), style = MaterialTheme.typography.titleMedium)
-                Button(onClick = { invitationQRScan = false; qrPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, enabled = !busy) {
-                    Text(ui("Read QR from picture"))
-                }
-                Button(onClick = { invitationQRScan = false; photographQR() }, enabled = !busy) {
-                    Text(ui("Take a QR picture"))
-                }
-                OutlinedButton(onClick = { manualHosting = !manualHosting }, enabled = !busy) {
-                    Text(ui(if (manualHosting) "Hide manual entry" else "Enter hosting manually"))
-                }
-                if (manualHosting) ManualHostingForm()
-                OutlinedButton(onClick = {
-                    worker.execute {
-                        runCatching { hosting.remove() }.fold(
-                            onSuccess = { runOnUiThread {
-                                loadPublishingSettings(JSONObject())
-                                hostingStatus = "Hosting credentials removed."
-                            } },
-                            onFailure = { runOnUiThread { hostingStatus = "Cannot remove hosting credentials." } })
-                    }
-                }, enabled = !busy && hostingServer != null) { Text(ui("Forget hosting")) }
-                if (advancedUI) {
-                    OutlinedTextField(value = publicPathPrefix, onValueChange = { publicPathPrefix = it },
-                        label = { Text(ui("Public URL prefix (optional)")) }, singleLine = true, enabled = !busy && hostingServer != null,
-                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None),
-                        modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = uploadSubfolder, onValueChange = { uploadSubfolder = it },
-                        label = { Text(ui("Upload subfolder (optional)")) }, singleLine = true, enabled = !busy && hostingServer != null,
-                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None),
-                        modifier = Modifier.fillMaxWidth())
-                    Text(ui("Use / for a website at the domain root, or /site/ for a website under that path. The upload subfolder is relative to the QR's destination; leave it blank to publish directly there. A blank public prefix uses relative website links."))
-                    Button(onClick = ::savePublishingSettings, enabled = ready && !busy && hostingServer != null && publishingSettingsChanged()) {
-                        Text(ui("Save publishing settings"))
-                    }
-                }
-                if (busy) CircularProgressIndicator()
-                Text(ui("Credentials and trusted SFTP keys are encrypted with Android Keystore. FTPS validates the server certificate; SFTP requires a trusted server key."))
-            }
-    }
-
-    @Composable
-    private fun ManualHostingForm() {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for ((protocol, port) in listOf("sftp" to "22", "ftps" to "21", "ftp" to "21")) {
-                    FilterChip(selected = manualProtocol == protocol, enabled = !busy, onClick = {
-                        manualProtocol = protocol; manualPort = port
-                    }, label = { Text(protocol.uppercase(java.util.Locale.ROOT)) })
-                }
-            }
-            val plain = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false)
-            OutlinedTextField(value = manualHost, onValueChange = { manualHost = it }, label = { Text(ui("Server host")) },
-                singleLine = true, enabled = !busy, keyboardOptions = plain.copy(keyboardType = KeyboardType.Uri), modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(value = manualPort, onValueChange = { manualPort = it }, label = { Text(ui("Port")) },
-                singleLine = true, enabled = !busy, keyboardOptions = plain.copy(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(value = manualUsername, onValueChange = { manualUsername = it }, label = { Text(ui("Username")) },
-                singleLine = true, enabled = !busy, keyboardOptions = plain, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(value = manualPassword, onValueChange = { manualPassword = it }, label = { Text(ui("Password")) },
-                singleLine = true, enabled = !busy, visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = plain.copy(keyboardType = KeyboardType.Password), modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(value = manualDirectory, onValueChange = { manualDirectory = it }, label = { Text(ui("Destination folder, such as /public_html")) },
-                singleLine = true, enabled = !busy, keyboardOptions = plain.copy(keyboardType = KeyboardType.Uri), modifier = Modifier.fillMaxWidth())
-            Button(onClick = ::saveManualHosting, enabled = ready && !busy) { Text(ui("Save hosting")) }
-        }
-    }
-
-    @Composable
     private fun SignIn() {
         var server by remember { mutableStateOf(getPreferences(MODE_PRIVATE).getString("shared-server", "") ?: "") }
         var username by remember { mutableStateOf("") }
@@ -652,30 +437,29 @@ class MainActivity : ComponentActivity() {
         Column(Modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Webeasy", style = MaterialTheme.typography.headlineMedium)
             if (joining) {
-                OutlinedTextField(invitationLink, { invitationLink = it }, label = { Text("Paste invitation link") }, singleLine = true,
+                OutlinedTextField(invitationLink, { invitationLink = it }, label = { Text(ui("Paste invitation link")) }, singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), enabled = !busy)
-                OutlinedButton(onClick = { invitationQRScan = true; photographQR() }, enabled = !busy) { Text("Take a QR picture") }
+                OutlinedButton(onClick = ::photographQR, enabled = !busy) { Text(ui("Take a QR picture")) }
                 OutlinedButton(onClick = {
-                    invitationQRScan = true
                     qrPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                }, enabled = !busy) { Text("Read QR from picture") }
-                inviteServer?.let { Text("Join $it") }
+                }, enabled = !busy) { Text(ui("Read QR from picture")) }
+                inviteServer?.let { Text("${ui("Join server")}: $it") }
             } else {
-                OutlinedTextField(server, { server = it }, label = { Text("Server HTTPS URL") }, singleLine = true,
+                OutlinedTextField(server, { server = it }, label = { Text(ui("Server HTTPS URL")) }, singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), enabled = !busy)
-                OutlinedTextField(username, { username = it }, label = { Text("Username") }, singleLine = true,
+                OutlinedTextField(username, { username = it }, label = { Text(ui("Username")) }, singleLine = true,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None), enabled = !busy)
             }
-            OutlinedTextField(password, { password = it }, label = { Text(if (joining) "Choose a password" else "Password") },
+            OutlinedTextField(password, { password = it }, label = { Text(ui(if (joining) "Choose a password" else "Password")) },
                 visualTransformation = PasswordVisualTransformation(), singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password), enabled = !busy)
             Button(onClick = {
                 signIn(server, username, password, invitationLink.takeIf { joining }); password = ""
             }, enabled = !busy && password.isNotEmpty() && (if (joining) inviteServer != null else server.isNotBlank() && username.isNotBlank())) {
-                Text(if (joining) "Accept invitation" else "Sign in")
+                Text(ui(if (joining) "Accept invitation" else "Sign in"))
             }
             TextButton(onClick = { joining = !joining; invitationLink = ""; password = ""; status = "" }, enabled = !busy) {
-                Text(if (joining) "Back to sign in" else "Accept an invitation")
+                Text(ui(if (joining) "Back to sign in" else "Accept an invitation"))
             }
             val contact = runCatching { SharedApi(if (joining) inviteServer.orEmpty() else server) }.getOrNull()
             if (contact != null) {
@@ -687,7 +471,7 @@ class MainActivity : ComponentActivity() {
                     confirmButton = { TextButton(onClick = { showContact = false }) { Text(ui("Done")) } })
             }
             if (busy) CircularProgressIndicator()
-            if (status.isNotEmpty()) Text(status)
+            if (status.isNotEmpty()) Text(ui(status))
         }
     }
 
@@ -882,12 +666,13 @@ class MainActivity : ComponentActivity() {
                 }
             }, enabled = ready && !busy && username.isNotBlank()) { Text(ui("Create invitation")) }
             issuedLink?.let { link ->
+                val shareTitle = ui("Share Webeasy invitation")
                 AlertDialog(onDismissRequest = { issuedLink = null; qr = null },
-                    title = { Text("Webeasy invitation") },
+                    title = { Text(ui("Webeasy invitation")) },
                     text = {
                         Column {
-                            qr?.let { Image(it.asImageBitmap(), "Invitation QR code", Modifier.fillMaxWidth().aspectRatio(1f)) }
-                            Text("Scan in Webeasy or share the link. It expires after 24 hours or after one use.")
+                            qr?.let { Image(it.asImageBitmap(), ui("Invitation QR code"), Modifier.fillMaxWidth().aspectRatio(1f)) }
+                            Text(ui("Scan in Webeasy or share the link. It expires after 24 hours or after one use."))
                         }
                     },
                     confirmButton = {
@@ -896,10 +681,10 @@ class MainActivity : ComponentActivity() {
                                 type = "text/plain"
                                 putExtra(Intent.EXTRA_TEXT, link)
                             }
-                            startActivity(Intent.createChooser(send, "Share Webeasy invitation"))
-                        }) { Text("Share link") }
+                            startActivity(Intent.createChooser(send, shareTitle))
+                        }) { Text(ui("Share link")) }
                     },
-                    dismissButton = { TextButton(onClick = { issuedLink = null; qr = null }) { Text("Done") } })
+                    dismissButton = { TextButton(onClick = { issuedLink = null; qr = null }) { Text(ui("Done")) } })
             }
         }
     }
@@ -909,11 +694,11 @@ class MainActivity : ComponentActivity() {
         Column(Modifier.padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             var confirmSignOut by remember { mutableStateOf(false) }
             OutlinedButton(onClick = { if (revision != savedMark) confirmSignOut = true else signOut() }, enabled = !busy) {
-                Text("Sign out")
+                Text(ui("Sign out"))
             }
-            if (confirmSignOut) AlertDialog(onDismissRequest = { confirmSignOut = false }, title = { Text("Discard unsaved changes?") },
-                confirmButton = { Button(onClick = { confirmSignOut = false; signOut() }) { Text("Sign out") } },
-                dismissButton = { OutlinedButton(onClick = { confirmSignOut = false }) { Text("Cancel") } })
+            if (confirmSignOut) AlertDialog(onDismissRequest = { confirmSignOut = false }, title = { Text(ui("Discard unsaved changes?")) },
+                confirmButton = { Button(onClick = { confirmSignOut = false; signOut() }) { Text(ui("Sign out")) } },
+                dismissButton = { OutlinedButton(onClick = { confirmSignOut = false }) { Text(ui("Cancel")) } })
             var confirmDeleteAccount by remember { mutableStateOf(false) }
             val deletedMessage = ui("Your account was deleted.")
             TextButton(onClick = { confirmDeleteAccount = true }, enabled = !busy) {
@@ -939,7 +724,7 @@ class MainActivity : ComponentActivity() {
                     }, label = { Text(ui(name)) })
                 }
             }
-            Text(ui("Simple hides sections, covers, template loading, the upload subfolder, and the public URL prefix. Advanced shows all options."))
+            Text(ui("Simple hides sections and covers. Advanced shows all options."))
             var newsLabel by remember { mutableStateOf(project?.optString("newsLabel") ?: "") }
             OutlinedTextField(value = newsLabel, onValueChange = {
                 newsLabel = it.take(40); project?.put("newsLabel", newsLabel); changed()
@@ -952,283 +737,6 @@ class MainActivity : ComponentActivity() {
                         project?.put("language", code); changed()
                     }, label = { Text(name) })
                 }
-            }
-            OutlinedButton(onClick = { screens.add(Screen("templates")) }, enabled = ready && !busy) { Text(ui("Templates")) }
-            if (advancedUI) {
-                OutlinedButton(onClick = { screens.add(Screen("hosting")) }, enabled = !busy) { Text(ui("Hosting tools")) }
-                OutlinedButton(onClick = { screens.add(Screen("customization")) }, enabled = ready && !busy) { Text(ui("Export / load templates and assets")) }
-                OutlinedButton(onClick = { screens.add(Screen("backups")); refreshBackups() }, enabled = ready && !busy) { Text(ui("Backups")) }
-            }
-        }
-    }
-
-    private fun hostingFailure(error: Throwable, fallback: String, retry: () -> Unit) {
-        busy = false
-        if (error is HostKeyApproval) {
-            pendingHostingAction = retry
-            pendingHostKey = error
-            status = "Confirm the SFTP server key before continuing."
-        } else {
-            pendingHostingAction = null
-            status = error.message ?: fallback
-        }
-    }
-
-    private fun directoryConnection(backups: Boolean = false): JSONObject {
-        check(!publishingSettingsChanged()) { "Save publishing settings first." }
-        val connection = hosting.load() ?: error("Add hosting first.")
-        return if (backups) SitePublisher.privateBackupConnection(connection, backupDirectory) else connection
-    }
-
-    @Composable
-    private fun Customizations() {
-        if (!advancedUI) return
-        Column(Modifier.padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Text(ui("Templates and website assets"), style = MaterialTheme.typography.titleLarge)
-            Text(ui("Export to the configured hosting destination, edit its webeasy_templates and assets folders, then load them back. Loading replaces the current customization as a complete batch."))
-            Text("Hosting directory: $hostingDirectory${if (uploadSubfolder.isNotEmpty()) "/$uploadSubfolder" else ""}")
-            OutlinedButton(onClick = ::exportCustomization, enabled = ready && !busy && project != null && hostingServer != null && !publishingSettingsChanged()) {
-                Text(ui("Export templates and assets to hosting"))
-            }
-            OutlinedButton(onClick = ::loadCustomization, enabled = ready && !busy && project != null && hostingServer != null && !publishingSettingsChanged()) {
-                Text(ui("Load templates and assets from hosting"))
-            }
-            Text(ui("Website CSS, JavaScript, images and fonts can be customized. Native editor resources stay protected. Files are exported only when requested; normal publishing does not write template-source copies."))
-            if (busy) CircularProgressIndicator()
-        }
-    }
-
-    private fun exportCustomization() {
-        if (!advancedUI || busy || project == null) return
-        busy = true; status = "Exporting templates and website assets..."
-        worker.execute {
-            runCatching {
-                SitePublisher.withDirectory(directoryConnection(), create = true) {
-                    directoryTools.exportCustomization(it, store.customizationFiles())
-                }
-            }.fold(
-                onSuccess = { runOnUiThread { busy = false; status = "Templates and website assets exported to hosting." } },
-                onFailure = { runOnUiThread { hostingFailure(it, "Cannot export customization.", ::exportCustomization) } })
-        }
-    }
-
-    private fun loadCustomization() {
-        if (!advancedUI || busy || catalog == null || project == null || !ready) return
-        busy = true; status = "Loading templates and website assets..."
-        val current = catalog!!
-        val paths = buildList {
-            for (group in listOf("templates", "components")) current.getJSONArray(group).records().forEach {
-                add("webeasy_templates/$group/${it.getString("id")}.html")
-            }
-        }
-        worker.execute {
-            runCatching {
-                SitePublisher.withDirectory(directoryConnection()) { directoryTools.loadCustomization(it, paths) }
-            }.fold(onSuccess = { loaded -> runOnUiThread {
-                val input = JSONObject().put("catalog", current).put("sources", loaded.sources).put("project", project)
-                generator.evaluateJavascript("window.WebeasyGenerator.loadTemplates(${JSONObject.quote(input.toString())})") { response ->
-                    val updated = runCatching {
-                        val result = JSONObject(JSONTokener(response).nextValue() as String)
-                        check(!result.has("error")) { result.getString("error") }
-                        result.getJSONObject("catalog")
-                    }
-                    if (updated.isFailure) {
-                        busy = false; status = "Customization not loaded: ${updated.exceptionOrNull()?.message} Current customization is unchanged."
-                    } else worker.execute {
-                        runCatching { store.saveCustomization(loaded.sources, loaded.assets) }.fold(
-                            onSuccess = { runOnUiThread {
-                                catalog = updated.getOrThrow(); busy = false
-                                status = "Templates and website assets loaded and saved locally."
-                            } },
-                            onFailure = { runOnUiThread { busy = false; status = "Cannot save customization. Current customization is unchanged." } })
-                    }
-                }
-            } }, onFailure = { runOnUiThread { hostingFailure(it, "Cannot read customization from hosting.", ::loadCustomization) } })
-        }
-    }
-
-    @Composable
-    private fun Backups() {
-        if (!advancedUI) return
-        LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            item {
-                Text(ui("Database and media backups"), style = MaterialTheme.typography.titleLarge)
-                Text(ui("Backups contain saved SQLite content, customizations and stored media, not hosting credentials. Save current edits first. Each backup gets a UTC datetime directory."))
-                Text(ui("Backups use the same hosting connection, in an existing private server directory outside the public website folder. The app cannot verify your web server's access rules."))
-                OutlinedTextField(value = backupDirectory, onValueChange = {
-                    backupDirectory = it; backups = emptyList(); pendingRestore = null; pendingHostingAction = null
-                    getSharedPreferences("editor-ui", MODE_PRIVATE).edit().putString("hosting-backup-directory", it).apply()
-                }, label = { Text(ui("Private server backup directory")) }, singleLine = true, enabled = !busy)
-                OutlinedButton(onClick = ::createBackup, enabled = ready && !busy && backupDirectory.isNotBlank() && hostingServer != null && !publishingSettingsChanged()) { Text(ui("Back up database and media to hosting")) }
-                OutlinedButton(onClick = ::refreshBackups, enabled = !busy && backupDirectory.isNotBlank() && hostingServer != null && !publishingSettingsChanged()) { Text(ui("Refresh hosting backups")) }
-                Text(ui("After a successful backup, completed app-created backups older than 14 days are removed. Unrelated files and directories are kept."))
-                if (busy) CircularProgressIndicator()
-            }
-            items(backups.size, key = { backups[it].directory.uri.toString() }) { index ->
-                val backup = backups[index]
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(backup.createdAt.toString(), style = MaterialTheme.typography.titleMedium)
-                    Text("${backup.files.length()} files")
-                    OutlinedButton(onClick = { pendingRestore = backup }, enabled = !busy) { Text(ui("Restore backup")) }
-                }
-            }
-        }
-    }
-
-    private fun refreshBackups() {
-        if (!advancedUI || busy || backupDirectory.isBlank() || hostingServer == null) return
-        busy = true
-        worker.execute {
-            runCatching { SitePublisher.withDirectory(directoryConnection(backups = true)) { directoryTools.backups(it) } }.fold(
-                onSuccess = { runOnUiThread { backups = it; busy = false } },
-                onFailure = { runOnUiThread { backups = emptyList(); hostingFailure(it, "Cannot read hosting backups.", ::refreshBackups) } })
-        }
-    }
-
-    private fun createBackup() {
-        if (!advancedUI || busy || backupDirectory.isBlank() || !ready) return
-        busy = true; status = "Backing up saved database and media..."
-        worker.execute {
-            runCatching {
-                val snapshot = store.backupSnapshot()
-                try {
-                    SitePublisher.withDirectory(directoryConnection(backups = true)) {
-                        directoryTools.backup(it, snapshot)
-                        directoryTools.backups(it)
-                    }
-                } finally { snapshot.deleteRecursively() }
-            }.fold(onSuccess = { runOnUiThread { backups = it; busy = false; status = "Backup created; older app-owned backups checked for cleanup." } },
-                onFailure = { runOnUiThread { hostingFailure(it, "Cannot create hosting backup.", ::createBackup) } })
-        }
-    }
-
-    private fun restoreBackup(backup: DirectoryTools.Backup) {
-        if (!advancedUI || busy) return
-        busy = true; status = "Validating and restoring backup..."
-        worker.execute {
-            runCatching {
-                store.restoreOperation {
-                    val snapshot = SitePublisher.withDirectory(directoryConnection(backups = true)) { root ->
-                        val directory = root.findFile(backup.directory.name!!) ?: error("Backup no longer exists.")
-                        check(directory.uri == backup.directory.uri) { "Hosting destination changed. Refresh backups first." }
-                        directoryTools.restoreSnapshot(backup.copy(directory = directory))
-                    }
-                    try { store.restoreSnapshot(snapshot) } finally { snapshot.deleteRecursively() }
-                    Triple(store.project(), currentCatalog(), store.publishedSnapshot())
-                }
-            }.fold(onSuccess = { (content, examples, published) -> runOnUiThread {
-                project = content; catalog = examples
-                savedContent = content.toString(); publishedContent = published
-                drafts.markSaved(drafts.capture(content)); automaticSlugs.clear()
-                screens.clear(); tab = 2; revision++; busy = false
-                status = "Database, media and customizations restored. Hosting credentials unchanged."
-            } }, onFailure = { runOnUiThread { hostingFailure(it, "Restore failed; current content was preserved.", { restoreBackup(backup) }) } })
-        }
-    }
-
-    @Composable
-    private fun Templates() {
-        TemplateCatalogList(catalog, onSelect = { screens.add(Screen("template", it)) }) {
-            if (advancedUI) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = ::loadServerTemplates, enabled = ready && !busy && project != null && hostingServer != null && !publishingSettingsChanged()) {
-                        Text(ui("Load templates from server"))
-                    }
-                    Text(ui("Export templates and assets explicitly to hosting from Advanced settings, then load the edited HTML here."))
-                    if (busy) CircularProgressIndicator()
-                }
-            }
-        }
-    }
-
-    @Composable
-    private fun TemplateSource(record: JSONObject) {
-        Column(Modifier.fillMaxSize().padding(16.dp)) {
-            OutlinedButton(onClick = {
-                previewTemplate(record.getString("id"))
-            }, enabled = ready && !busy) { Text(ui("Preview template")) }
-            SelectionContainer(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                Text(record.getString("source"), fontFamily = FontFamily.Monospace, modifier = Modifier.fillMaxWidth())
-            }
-        }
-    }
-    private fun loadServerTemplates() {
-        if (!ready || busy || project == null || catalog == null) return
-        val destination = runCatching { hosting.load() }.getOrNull()
-        if (destination == null) { status = "Import your hosting setup QR first."; return }
-        busy = true
-        status = "Loading templates from server..."
-        val currentCatalog = catalog!!
-        generator.evaluateJavascript("window.WebeasyGenerator.templates(${JSONObject.quote(currentCatalog.toString())})") { serialized ->
-            val expected = runCatching {
-                val result = JSONObject(JSONTokener(serialized).nextValue() as String)
-                check(!result.has("error")) { result.getString("error") }
-                result.getJSONObject("sources").keys().asSequence().toList()
-            }
-            if (expected.isFailure) {
-                status = expected.exceptionOrNull()?.message ?: "Cannot list templates."; busy = false
-                return@evaluateJavascript
-            }
-            worker.execute {
-                runCatching { SitePublisher.loadTemplates(destination, expected.getOrThrow()) }.fold(
-                    onSuccess = { sources -> runOnUiThread {
-                        val input = JSONObject().put("catalog", currentCatalog).put("sources", sources).put("project", project)
-                        generator.evaluateJavascript("window.WebeasyGenerator.loadTemplates(${JSONObject.quote(input.toString())})") { response ->
-                            val updated = runCatching {
-                                val result = JSONObject(JSONTokener(response).nextValue() as String)
-                                check(!result.has("error")) { result.getString("error") }
-                                result.getJSONObject("catalog")
-                            }
-                            if (updated.isFailure) {
-                                status = "Templates not loaded: ${updated.exceptionOrNull()?.message} Local templates have not changed."
-                                busy = false
-                            } else worker.execute {
-                                runCatching { store.saveTemplateSources(sources) }.fold(
-                                    onSuccess = { runOnUiThread {
-                                        catalog = updated.getOrThrow(); busy = false
-                                        status = "Templates loaded and saved locally. Previews, exports and the next publish use them."
-                                    } },
-                                    onFailure = { runOnUiThread {
-                                        status = "Cannot save templates. Local templates have not changed."; busy = false
-                                    } })
-                            }
-                        }
-                    } },
-                    onFailure = { error -> runOnUiThread {
-                        busy = false
-                        if (error is HostKeyApproval) {
-                            hostKeyForTemplates = true; pendingHostKey = error
-                            status = "Confirm the SFTP server key before loading templates."
-                        } else status = error.message ?: "Cannot load templates."
-                    } })
-            }
-        }
-    }
-
-    private fun previewTemplate(id: String) {
-        if (!ready || busy || catalog == null) return
-        busy = true
-        val input = JSONObject().put("catalog", catalog).put("id", id).put("media", project?.optJSONArray("media"))
-        generator.evaluateJavascript("window.WebeasyGenerator.previewTemplate(${JSONObject.quote(input.toString())})") { serialized ->
-            val result = runCatching {
-                val output = JSONObject(JSONTokener(serialized).nextValue() as String)
-                check(!output.has("error")) { output.getString("error") }
-                output
-            }
-            if (result.isFailure) {
-                status = result.exceptionOrNull()?.message ?: "Cannot preview template."; busy = false
-                return@evaluateJavascript
-            }
-            worker.execute {
-                runCatching {
-                    val output = result.getOrThrow()
-                    store.prepareSite(output.getJSONArray("files"), output.getJSONArray("referencedMedia"))
-                }.fold(onSuccess = { directory -> runOnUiThread {
-                    busy = false
-                    screens.add(Screen("preview", url = "$base/preview/index.html", directory = directory))
-                } }, onFailure = { runOnUiThread {
-                    busy = false; status = it.message ?: "Cannot preview template."
-                } })
             }
         }
     }
@@ -1286,7 +794,7 @@ class MainActivity : ComponentActivity() {
                 Text(ui(if (published)
                     "Current content compared with the last successful publish recorded on this device. This does not inspect the server."
                 else "Current content compared with the last local save."))
-                Text(ui("Content changes only; hosting settings are not included."))
+                Text(ui("Content changes only."))
                 if (loading) CircularProgressIndicator()
                 if (message.isNotEmpty()) Text(ui(message))
             }
@@ -1367,7 +875,8 @@ class MainActivity : ComponentActivity() {
                     item {
                         val selected = record.optString("templateId", "page")
                         OutlinedButton(onClick = { layoutDialog = true }) {
-                            Text("Page layout: ${layouts.find { it.getString("id") == selected }?.getString("title") ?: selected}")
+                            val layout = layouts.find { it.getString("id") == selected }?.getString("title") ?: selected
+                            Text("${ui("Page layout")}: ${ui(layout)}")
                         }
                     }
                     item {

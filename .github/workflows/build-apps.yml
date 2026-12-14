@@ -54,13 +54,9 @@ jobs:
           swiftc -swift-version 6 apps/ios/Sources/UiText.swift apps/ios/Tests/UiTextTests.swift -o "$RUNNER_TEMP/webeasy-ui-tests"
           "$RUNNER_TEMP/webeasy-ui-tests"
           swiftc -swift-version 6 apps/ios/Sources/ContentSlugs.swift apps/ios/Tests/ContentSlugsTests.swift -o "$RUNNER_TEMP/webeasy-slug-tests"
-          swiftc -swift-version 6 apps/ios/Sources/ContentError.swift apps/ios/Sources/CustomizationAssets.swift apps/ios/Sources/DirectoryTools.swift apps/ios/Sources/HostingDirectory.swift apps/ios/Tests/DirectoryToolsTests.swift -o "$RUNNER_TEMP/webeasy-directory-tests"
-          "$RUNNER_TEMP/webeasy-directory-tests"
           "$RUNNER_TEMP/webeasy-slug-tests"
           swiftc -swift-version 6 apps/ios/Sources/WebsiteFiles.swift apps/ios/Tests/WebsiteFilesTests.swift -o "$RUNNER_TEMP/webeasy-file-tests"
           "$RUNNER_TEMP/webeasy-file-tests"
-          swiftc -swift-version 6 apps/ios/Sources/PublishingOperation.swift apps/ios/Sources/PublishingPaths.swift apps/ios/Tests/PublishingOperationTests.swift -o "$RUNNER_TEMP/webeasy-publishing-tests"
-          "$RUNNER_TEMP/webeasy-publishing-tests"
           node scripts/build-native-renderer.mjs
           mkdir -p dist/native-renderer-tests
           swiftc -swift-version 6 -import-objc-header apps/ios/Sources/Webeasy-Bridging-Header.h apps/ios/Sources/ContentError.swift apps/ios/Sources/NativeRenderer.swift apps/ios/Tests/NativeRendererTests.swift dist/renderer/native-lib/libwebeasy.a -o dist/native-renderer-tests/swift-tests

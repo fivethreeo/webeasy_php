@@ -87,29 +87,12 @@ final class NativeEditorModel: NSObject, ObservableObject, WKNavigationDelegate 
         didSet { UserDefaults.standard.set(advancedUI, forKey: "advancedUI") }
     }
     @Published var busy = false
-    @Published var backups: [DirectoryTools.Backup] = []
-    @Published var backupDirectory = UserDefaults.standard.string(forKey: "hostingBackupDirectory") ?? "" {
-        didSet {
-            UserDefaults.standard.set(backupDirectory, forKey: "hostingBackupDirectory")
-            backups = []
-            pendingHostingAction = nil
-        }
-    }
-    @Published var restoreRevision = 0
     @Published var preview: NativePreview?
     @Published var homePageID: String?
     @Published var language = "en"
     @Published var newsLabel = ""
-    @Published var pendingHostKey: HostKeyApproval?
     @Published private(set) var store: ContentStore?
     @Published var catalog: Catalog?
-    var hostKeyForTemplates = false
-    enum HostingAction {
-        case exportCustomization, loadCustomization, refreshBackups, createBackup
-        case restoreBackup(DirectoryTools.Backup)
-    }
-    var pendingHostingAction: HostingAction?
-    var hasHosting: Bool { HostingCredentials.load() != nil }
     private var media: [[String: Any]] = []
     private let generator = WKWebView()
     private var revision = 0
@@ -282,63 +265,6 @@ final class NativeEditorModel: NSObject, ObservableObject, WKNavigationDelegate 
         if !media.contains(where: { $0["id"] as? String == record["id"] as? String }) { media.append(record) }
     }
 
-    func importHostingQR(_ code: String) async throws -> String {
-        guard ready else { throw ContentError.invalid("Wait for the app to finish opening, then try again.") }
-        let argument = try JSONSerialization.data(withJSONObject: code, options: .fragmentsAllowed)
-        let value = try await generator.evaluateJavaScript(
-            "window.WebeasyGenerator.readConnection(\(String(decoding: argument, as: UTF8.self)))")
-        guard let serialized = value as? String, let data = serialized.data(using: .utf8),
-              let output = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-            throw ContentError.invalid("Cannot read this hosting QR.")
-        }
-        if let error = output["error"] as? String { throw ContentError.invalid(error) }
-        guard var connection = output["connection"] as? [String: Any] else { throw ContentError.invalid("Invalid hosting QR.") }
-        if let data = HostingCredentials.load(),
-           let previous = try? JSONDecoder().decode(HostingDestination.self, from: data),
-           previous.protocol == "sftp", connection["protocol"] as? String == "sftp",
-           connection["host"] as? String == previous.host, connection["port"] as? Int == previous.port,
-           let fingerprint = previous._hostKeyFingerprint {
-            connection["_hostKeyFingerprint"] = fingerprint
-        }
-        if let data = HostingCredentials.load(),
-           let previous = try? JSONDecoder().decode(HostingDestination.self, from: data),
-           connection["protocol"] as? String == previous.protocol,
-           connection["host"] as? String == previous.host, connection["port"] as? Int == previous.port,
-           connection["directory"] as? String == previous.directory {
-            connection["publicPathPrefix"] = previous.publicPathPrefix
-            connection["uploadSubfolder"] = previous.uploadSubfolder
-        }
-        try HostingCredentials.save(JSONSerialization.data(withJSONObject: connection))
-        backups = []; pendingHostingAction = nil; pendingHostKey = nil
-        return "\(ui("Saved hosting")): \(connection["host"] as? String ?? ""). \(ui("Not connected yet."))"
-    }
-
-    func savePublishingSettings(publicPathPrefix: String, uploadSubfolder: String) async throws -> HostingDestination {
-        guard ready, !busy else { throw ContentError.invalid("Wait for the app to finish its current operation.") }
-        busy = true
-        defer { busy = false }
-        let settings = ["publicPathPrefix": publicPathPrefix, "uploadSubfolder": uploadSubfolder]
-        let serialized = String(decoding: try JSONSerialization.data(withJSONObject: settings), as: UTF8.self)
-        let argument = try JSONSerialization.data(withJSONObject: serialized, options: .fragmentsAllowed)
-        let result = try await generator.evaluateJavaScript(
-            "window.WebeasyGenerator.readPublishingSettings(\(String(decoding: argument, as: UTF8.self)))")
-        guard let result = result as? String, let data = result.data(using: .utf8),
-              let output = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-            throw ContentError.invalid("Cannot validate publishing settings.")
-        }
-        if let error = output["error"] as? String { throw ContentError.invalid(error) }
-        guard let normalized = output["settings"] as? [String: String],
-              let saved = HostingCredentials.load(),
-              var destination = try? JSONDecoder().decode(HostingDestination.self, from: saved) else {
-            throw ContentError.invalid("Import your hosting setup QR first.")
-        }
-        destination.publicPathPrefix = normalized["publicPathPrefix"]
-        destination.uploadSubfolder = normalized["uploadSubfolder"]
-        try HostingCredentials.save(JSONEncoder().encode(destination))
-        backups = []; pendingHostingAction = nil; pendingHostKey = nil
-        return destination
-    }
-
     func newNode(_ kind: ContentKind, siblings: [ContentNode], rootPage: Bool = false) -> ContentNode {
         let prefix = kind == .news ? "news" : "page"
         let formatter = DateFormatter()
@@ -476,214 +402,6 @@ final class NativeEditorModel: NSObject, ObservableObject, WKNavigationDelegate 
         }
     }
 
-    func trustHostKey(_ key: HostKeyApproval) {
-        do {
-            guard let data = HostingCredentials.load() else { throw ContentError.invalid("Import hosting first.") }
-            var destination = try JSONDecoder().decode(HostingDestination.self, from: data)
-            guard destination.host == key.host, destination.port == key.port else { throw ContentError.invalid("Hosting destination changed.") }
-            destination._hostKeyFingerprint = key.fingerprint
-            try HostingCredentials.save(JSONEncoder().encode(destination))
-            pendingHostKey = nil
-            if let action = pendingHostingAction {
-                pendingHostingAction = nil
-                switch action {
-                case .exportCustomization: exportCustomization()
-                case .loadCustomization: loadCustomization()
-                case .refreshBackups: refreshBackups()
-                case .createBackup: createBackup()
-                case .restoreBackup(let backup): restoreBackup(backup)
-                }
-            } else if hostKeyForTemplates { loadServerTemplates() }
-        } catch { status = error.localizedDescription }
-    }
-
-    private func templateCall(_ name: String, input: Any) async throws -> [String: Any] {
-        let serialized = String(decoding: try JSONSerialization.data(withJSONObject: input), as: UTF8.self)
-        let argument = try JSONSerialization.data(withJSONObject: serialized, options: .fragmentsAllowed)
-        let result = try await generator.evaluateJavaScript(
-            "window.WebeasyGenerator.\(name)(\(String(decoding: argument, as: UTF8.self)))")
-        guard let result = result as? String, let data = result.data(using: .utf8),
-              let output = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-            throw ContentError.invalid("Cannot process templates.")
-        }
-        if let error = output["error"] as? String { throw ContentError.invalid(error) }
-        return output
-    }
-
-    func loadServerTemplates() {
-        guard ready, !busy, let store else { return }
-        guard let data = HostingCredentials.load(),
-              let destination = try? JSONDecoder().decode(HostingDestination.self, from: data) else {
-            status = "Import your hosting setup QR first."; return
-        }
-        busy = true
-        status = "Loading templates from server..."
-        Task {
-            defer { busy = false }
-            do {
-                let current = try JSONSerialization.jsonObject(with: Catalog.data(sources: store.templateSources()))
-                let output = try await templateCall("templates", input: current)
-                guard let expected = output["sources"] as? [String: String] else { throw ContentError.invalid("Cannot list templates.") }
-                let sources = try await SitePublisher.loadTemplates(destination, paths: Array(expected.keys).sorted())
-                let updated = try await templateCall("loadTemplates", input: ["catalog": current, "sources": sources, "project": project])
-                guard let catalogObject = updated["catalog"] else { throw ContentError.invalid("Cannot read templates.") }
-                let updatedCatalog = try JSONDecoder().decode(Catalog.self, from: JSONSerialization.data(withJSONObject: catalogObject))
-                let sourceData = try JSONSerialization.data(withJSONObject: sources)
-                try await Task.detached { try store.saveTemplateSources(sourceData) }.value
-                catalog = updatedCatalog
-                status = "Templates loaded and saved locally. Previews, exports and the next publish use them."
-            } catch let approval as HostKeyApproval {
-                hostKeyForTemplates = true; pendingHostKey = approval
-                status = "Confirm the SFTP server key before loading templates."
-            } catch { status = "Templates not loaded: \(error.localizedDescription) Local templates have not changed." }
-        }
-    }
-
-    private func hostingDestination(backup: Bool = false) throws -> HostingDestination {
-        guard let data = HostingCredentials.load() else { throw ContentError.invalid("Import your hosting setup QR first.") }
-        let destination = try JSONDecoder().decode(HostingDestination.self, from: data)
-        if backup { return try SitePublisher.privateBackupDestination(destination, directory: backupDirectory) }
-        return destination
-    }
-
-    private func hostingFailure(_ error: Error, retry: HostingAction) {
-        if let approval = error as? HostKeyApproval {
-            pendingHostingAction = retry
-            pendingHostKey = approval
-            status = "Confirm the SFTP server key before continuing."
-        } else {
-            pendingHostingAction = nil
-            status = error.localizedDescription
-        }
-    }
-
-    func refreshBackups() {
-        guard advancedUI, !busy else { return }
-        busy = true
-        Task {
-            defer { busy = false }
-            do {
-                let destination = try hostingDestination(backup: true)
-                backups = try await SitePublisher.withDirectory(destination) { try await HostingTools.backups($0) }
-                status = "Completed backups in the private server directory."
-            } catch { backups = []; hostingFailure(error, retry: .refreshBackups) }
-        }
-    }
-
-    func exportCustomization() {
-        guard advancedUI, ready, !busy, let store else { return }
-        busy = true
-        Task {
-            defer { busy = false }
-            do {
-                let destination = try hostingDestination()
-                let files = try await Task.detached { try store.customizationFiles() }.value
-                try await SitePublisher.withDirectory(destination, create: true) {
-                    try await HostingTools.exportCustomization($0, files: files)
-                }
-                status = "Templates and website assets exported to hosting. Unrelated server files were kept."
-            } catch { hostingFailure(error, retry: .exportCustomization) }
-        }
-    }
-
-    func loadCustomization() {
-        guard advancedUI, ready, !busy, let store else { return }
-        busy = true
-        Task {
-            defer { busy = false }
-            do {
-                let current = try JSONSerialization.jsonObject(with: Catalog.data(sources: store.templateSources()))
-                let output = try await templateCall("templates", input: current)
-                guard let expected = output["sources"] as? [String: String] else { throw ContentError.invalid("Cannot list templates.") }
-                let paths = expected.keys.sorted()
-                let destination = try hostingDestination()
-                let customization = try await SitePublisher.withDirectory(destination) {
-                    try await HostingTools.loadCustomization($0, sourcePaths: paths)
-                }
-                let sources = try JSONDecoder().decode([String: String].self, from: customization.sources)
-                let loaded = try await templateCall("loadTemplates", input: ["catalog": current, "sources": sources, "project": project])
-                guard let object = loaded["catalog"] else { throw ContentError.invalid("Cannot read templates.") }
-                let updated = try JSONDecoder().decode(Catalog.self, from: JSONSerialization.data(withJSONObject: object))
-                try await Task.detached { try store.saveCustomization(customization.sources, assets: customization.assets) }.value
-                catalog = updated
-                status = "Templates and website assets loaded and saved. Previews and publishing use them."
-            } catch { hostingFailure(error, retry: .loadCustomization) }
-        }
-    }
-
-    func createBackup() {
-        guard advancedUI, ready, !busy, let store else { return }
-        busy = true
-        Task {
-            defer { busy = false }
-            do {
-                let destination = try hostingDestination(backup: true)
-                let snapshot = try await Task.detached { try store.backupSnapshot() }.value
-                defer { try? FileManager.default.removeItem(at: snapshot) }
-                backups = try await SitePublisher.withDirectory(destination) {
-                    _ = try await HostingTools.backup($0, snapshot: snapshot)
-                    return try await HostingTools.backups($0)
-                }
-                status = "Backup created on hosting; older verified app-owned backups checked for cleanup."
-            } catch { hostingFailure(error, retry: .createBackup) }
-        }
-    }
-
-    func restoreBackup(_ backup: DirectoryTools.Backup) {
-        guard advancedUI, ready, !busy, let store else { return }
-        busy = true
-        Task {
-            defer { busy = false }
-            do {
-                let destination = try hostingDestination(backup: true)
-                let restoredSnapshot = try await SitePublisher.withDirectory(destination) {
-                    try await HostingTools.restoreSnapshot($0, backup: backup)
-                }
-                defer { try? FileManager.default.removeItem(at: restoredSnapshot) }
-                let (data, catalogData, published) = try await Task.detached {
-                    try store.restoreSnapshot(restoredSnapshot)
-                    return (try JSONSerialization.data(withJSONObject: store.project()),
-                            try Catalog.data(sources: store.templateSources()), try store.publishedSnapshot())
-                }.value
-                guard let restored = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-                    throw ContentError.invalid("Cannot read restored project.")
-                }
-                pages = (restored["pages"] as? [[String: Any]] ?? []).map { ContentNode($0) }
-                news = (restored["news"] as? [[String: Any]] ?? []).map { ContentNode($0) }
-                media = restored["media"] as? [[String: Any]] ?? []
-                homePageID = restored["homePageId"] as? String ?? pages.first?.id
-                language = restored["language"] as? String ?? "en"
-                newsLabel = restored["newsLabel"] as? String ?? ""
-                catalog = try JSONDecoder().decode(Catalog.self, from: catalogData)
-                savedProject = data; publishedProject = published
-                savedNodes = try snapshot(); savedHomePageID = homePageID
-                automaticSlugs.removeAll(); revision += 1; restoreRevision += 1; unsaved = false
-                status = "Database, media and customizations restored. Hosting credentials unchanged."
-            } catch { hostingFailure(error, retry: .restoreBackup(backup)) }
-        }
-    }
-
-    func previewTemplate(_ id: String) {
-        guard ready, !busy, let store else { return }
-        busy = true
-        Task {
-            defer { busy = false }
-            do {
-                let current = try JSONSerialization.jsonObject(with: Catalog.data(sources: store.templateSources()))
-                let output = try await templateCall("previewTemplate", input: ["catalog": current, "id": id, "media": media])
-                let data = try JSONSerialization.data(withJSONObject: output)
-                let directory = try await Task.detached {
-                    guard let output = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-                          let files = output["files"] as? [[String: Any]], let references = output["referencedMedia"] as? [String] else {
-                        throw ContentError.invalid("Cannot preview template.")
-                    }
-                    return try store.exportSite(files, references: references)
-                }.value
-                preview = NativePreview(root: directory, path: "index.html", temporary: true)
-            } catch { status = error.localizedDescription }
-        }
-    }
-
     func pagePath(_ id: String) -> String? {
         func find(_ nodes: [ContentNode], _ prefix: String) -> String? {
             for node in nodes {
@@ -726,16 +444,16 @@ private struct SharedSignIn: View {
                         Button("Take a QR picture") { source = .camera }
                     }
                     Button("Read QR from picture") { source = .picture }
-                    if let inviteServer { Text("Join \(inviteServer)") }
+                    if let inviteServer { Text("\(ui("Join server")): \(inviteServer)") }
                 } else {
                     TextField("Server HTTPS URL", text: $server)
                         .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL)
                     TextField("Username", text: $username)
                         .textInputAutocapitalization(.never).autocorrectionDisabled().textContentType(.username)
                 }
-                SecureField(joining ? "Choose a password" : "Password", text: $password)
+                SecureField(ui(joining ? "Choose a password" : "Password"), text: $password)
                     .textContentType(joining ? .newPassword : .password)
-                Button(joining ? "Accept invitation" : "Sign in") {
+                Button(ui(joining ? "Accept invitation" : "Sign in")) {
                     let secret = password
                     password = ""
                     Task {
@@ -745,19 +463,19 @@ private struct SharedSignIn: View {
                         }
                     }
                 }.disabled(password.isEmpty || (joining ? inviteServer == nil : server.isEmpty || username.isEmpty))
-                Button(joining ? "Back to sign in" : "Accept an invitation") {
+                Button(ui(joining ? "Back to sign in" : "Accept an invitation")) {
                     joining.toggle(); password = ""; invitation = ""; model.status = ""
                 }
                 if let api = try? SharedApi(joining ? (inviteServer ?? "") : server) {
                     NavigationLink("Support and privacy") { Form { SharedContact(address: api.address) } }
                 }
                 if model.busy { ProgressView() }
-                if !model.status.isEmpty { Text(model.status) }
+                if !model.status.isEmpty { Text(ui(model.status)) }
             }
             .navigationTitle("Webeasy")
             .disabled(model.busy)
             .sheet(item: $source) { source in
-                QRPicturePicker(source: source, invalidQRCodeMessage: "Choose a picture containing one Webeasy invitation QR.") { result in
+                QRPicturePicker(source: source) { result in
                     self.source = nil
                     do {
                         let link = try result.get()
@@ -795,7 +513,6 @@ private struct SharedContact: View {
 @MainActor
 struct EditorView: View {
     @StateObject private var model = NativeEditorModel()
-    @State private var selectedBackup: DirectoryTools.Backup?
     @State private var pageRoutes: [ContentRoute] = []
     @State private var newsRoutes: [ContentRoute] = []
     @State private var inviteUsername = ""
@@ -856,18 +573,6 @@ struct EditorView: View {
                 users().tabItem { Label("Users", systemImage: "person.2") }
             }
         }
-        .id(model.restoreRevision)
-        .onChange(of: model.restoreRevision) {
-            pageRoutes = []
-            newsRoutes = []
-        }
-        .alert("Restore this backup?", isPresented: Binding(get: { selectedBackup != nil },
-            set: { if !$0 { selectedBackup = nil } }), presenting: selectedBackup) { backup in
-            Button("Restore", role: .destructive) { model.restoreBackup(backup) }
-            Button("Cancel", role: .cancel) {}
-        } message: { backup in
-            Text(backup.directory.lastPathComponent + "\n" + ui("Replace the current database, media and website customizations with this backup? Unsaved edits will be discarded. Hosting credentials are unchanged."))
-        }
         .sheet(item: $model.preview) { item in
             if item.path.isEmpty {
                 ExportFolder(directory: item.root, finished: { model.preview = nil })
@@ -876,13 +581,6 @@ struct EditorView: View {
                 PreviewSheet(item: item) { model.preview = nil }
                 .onDisappear { if item.temporary { try? FileManager.default.removeItem(at: item.root) } }
             }
-        }
-        .alert("Trust SFTP server key?", isPresented: Binding(get: { model.pendingHostKey != nil },
-            set: { if !$0 { model.pendingHostKey = nil; model.pendingHostingAction = nil } }), presenting: model.pendingHostKey) { key in
-            Button(ui(model.pendingHostingAction != nil ? "Trust and continue" : model.hostKeyForTemplates ? "Trust and load" : "Trust and publish")) { model.trustHostKey(key) }
-            Button("Cancel", role: .cancel) {}
-        } message: { key in
-            Text("\(key.host):\(key.port)\n\(key.fingerprint)\n" + ui("Compare this fingerprint with your server before trusting it. No password has been sent."))
         }
     }
 
@@ -1017,7 +715,7 @@ struct EditorView: View {
     private func users() -> some View {
         NavigationStack {
             List {
-                if !usersStatus.isEmpty { Text(usersStatus) }
+                if !usersStatus.isEmpty { Text(ui(usersStatus)) }
                 Section("Users") {
                     ForEach(accounts?.users ?? []) { user in
                         VStack(alignment: .leading) {
@@ -1095,7 +793,7 @@ struct EditorView: View {
                         Text("Simple").tag(false)
                         Text("Advanced").tag(true)
                     }.pickerStyle(.segmented).disabled(model.busy)
-                    Text("Simple hides sections, covers, template loading, the upload subfolder, and the public URL prefix. Advanced shows all options.")
+                    Text("Simple hides sections and covers. Advanced shows all options.")
                 }
                 Section("Website language") {
                     Picker("Website language", selection: Binding(get: { model.language }, set: { model.language = $0; model.changed() })) {
@@ -1104,18 +802,6 @@ struct EditorView: View {
                     }.pickerStyle(.segmented).disabled(model.busy || !model.ready)
                     TextField("News section name (for example Journal or Blog)", text: Binding(get: { model.newsLabel },
                         set: { model.newsLabel = String($0.prefix(40)); model.changed() })).disabled(model.busy || !model.ready)
-                }
-                Section {
-                    NavigationLink("Templates") {
-                        examples(title: "Templates")
-                    }
-                }
-                if model.advancedUI {
-                    Section("Advanced hosting tools") {
-                        NavigationLink("Hosting tools") { HostingView(model: model) }
-                        NavigationLink("Templates and website assets") { customizations() }
-                        NavigationLink("Database and media backups") { backups() }
-                    }
                 }
             }
             .navigationTitle("Settings")
@@ -1151,64 +837,6 @@ struct EditorView: View {
         newsRoutes = []
     }
 
-    private func examples(title: String) -> some View {
-        List {
-            Text(ui(model.status))
-            if model.advancedUI {
-                Button("Load templates from server") { model.loadServerTemplates() }.disabled(!model.ready || model.busy)
-                Text("Export templates and assets explicitly to hosting from Advanced settings, then load the edited HTML here.")
-            }
-            if model.busy { ProgressView() }
-            Section("Page templates") {
-                ForEach(model.catalog?.templates ?? []) { entry in
-                    NavigationLink(entry.title) { TemplateSourceView(entry: entry, model: model) }
-                }
-            }
-            Section("Reusable partials") {
-                ForEach(model.catalog?.components ?? []) { entry in
-                    NavigationLink(entry.title) { TemplateSourceView(entry: entry, model: model) }
-                }
-            }
-        }
-        .navigationTitle(title)
-            .globalActions(model)
-    }
-
-    private func customizations() -> some View {
-        Form {
-            Text(ui(model.status))
-            Text("Export editable templates and public website assets to the configured hosting destination and upload subfolder. Edit them on the server, then load both back. Native editor resources cannot be changed.")
-            Button("Export templates and assets to hosting") { model.exportCustomization() }
-                .disabled(!model.advancedUI || !model.ready || model.busy || !model.hasHosting)
-            Button("Load templates and assets from hosting") { model.loadCustomization() }
-                .disabled(!model.advancedUI || !model.ready || model.busy || !model.hasHosting)
-            Text("Normal website publishing exports required assets, not editable template-source copies.")
-            if model.busy { ProgressView() }
-        }.navigationTitle("Website customization").globalActions(model)
-    }
-
-    private func backups() -> some View {
-        List {
-            Text(ui(model.status))
-            Text("Back up saved SQLite content, customizations and all media on hosting in UTC datetime directories. Unsaved edits are not included.")
-            LabeledTextField(title: "Private server backup directory", text: $model.backupDirectory)
-                .textInputAutocapitalization(.never).autocorrectionDisabled().disabled(model.busy)
-            Text("Use an existing absolute server directory outside the public website folder, with the same hosting credentials. Backups contain unpublished content; the app cannot verify your web server's access rules.")
-            Button("Back up now") { model.createBackup() }
-                .disabled(!model.advancedUI || !model.ready || model.busy || !model.hasHosting || model.backupDirectory.isEmpty)
-            Button("Refresh backups") { model.refreshBackups() }
-                .disabled(!model.advancedUI || model.busy || !model.hasHosting || model.backupDirectory.isEmpty)
-            Text("After a successful backup, verified app-owned backups older than two weeks are removed. Unrelated or modified directories are kept.")
-            ForEach(model.backups) { backup in
-                Button(backup.directory.lastPathComponent) { selectedBackup = backup }.disabled(model.busy)
-            }
-            if model.busy { ProgressView() }
-        }
-        .navigationTitle("Database and media backups")
-            .globalActions(model)
-        .onChange(of: model.backupDirectory) { _, _ in selectedBackup = nil }
-        .onAppear { if model.hasHosting && !model.backupDirectory.isEmpty { model.refreshBackups() } }
-    }
 }
 
 @MainActor

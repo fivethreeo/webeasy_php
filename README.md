@@ -193,10 +193,9 @@ The snapshot contains site content, custom templates and assets, the saved
 published snapshot, media, and user accounts (usernames, roles, and password
 hashes, never plaintext passwords). It does **not** contain sessions or
 invitations. Treat the snapshots as sensitive and restrict who can download
-them. In-app backups remain content-only.
-The CLI is not subject to the in-app transfer limits, but it holds the JSON in
-memory and stages the upload in a temporary file; size the PHP memory limit and
-local temporary storage accordingly.
+them. Backups are managed on the server, not in the app.
+The CLI holds the JSON in memory and stages the upload in a temporary file;
+size the PHP memory limit and local temporary storage accordingly.
 
 To check or restore a backup, download it to a private directory and target an
 initialized test database first. `restore-site` replaces the configured site's
@@ -226,16 +225,11 @@ with persistent image/video actions and a horizontally scrollable formatting bar
 Select text to toggle inline marks, or set a mark at the caret before typing.
 Pages and subpages have a native **Page layout** picker: Simple page, Landing page,
 or Reading page. Layouts are defined in the Rsbuild catalog and bundled into the
-apps after building; existing SQLite projects migrate without losing content.
-They have native local SQLite storage,
-phone photo/video pickers, and static-site export. Template
-examples and the building-block showcase are also bundled. Hosting setup QR codes
-can be read from saved pictures/screenshots or a camera photo under **Settings → Hosting tools**
-in Advanced mode. Saving publishes through the shared server, not through the optional hosting connection.
-Advanced customization and backups use the configured hosting connection directly,
-not a device-local folder picker. Direct Dropbox integration is not implemented.
+apps after building. Both apps support phone photo/video pickers and static-site
+export. Saving publishes through the shared server. Template and website asset
+customization and backups are managed outside the apps.
 
-**Settings** contains the Simple/Advanced mode selector and **Templates**.
+**Settings** contains the Simple/Advanced mode selector.
 The native apps and rich-text controls support English and Norwegian Bokmål,
 following the device/app language with English fallback. Android also advertises
 both choices in the system's per-app language settings. Interface translations
@@ -249,9 +243,8 @@ for Pages, News, Settings, Changes, and the admin-only Users tab. Navigation sta
 editing screens; normal Back navigation and unsaved-change prompts are preserved.
 Pages and News can be filtered by title and by month (`YYYY-MM`) or exact date (`YYYY-MM-DD`).
 The apps default to **Simple** mode and remember the choice on the device.
-Simple hides sections, covers, template loading, and the public URL prefix;
-asides and subpages remain available. Switching modes never deletes hidden
-content or resets saved publishing settings. **Advanced** exposes every option.
+Simple hides sections and covers; asides and subpages remain available.
+Switching modes never deletes hidden content. **Advanced** exposes every option.
 Simple image dialogs default to a 400-pixel maximum width and JPEG quality 85%;
 these are editable defaults, not forced values. Advanced starts with both unset.
 
@@ -316,36 +309,13 @@ Register each template in `website/src/catalog.json` with a unique ID, title,
 description, `templates/<id>.html` source path, and `example` data. Its `blocks`
 array names the components included in that example. Register each insertable
 component in the same catalog with a `components/<id>.html` file and example data.
-Every registered item automatically gets an example page and a native app entry.
+Every registered item automatically gets a web example page.
 Builds fail for missing fields, files, example media, or unknown components.
 
 Components are ready-made, specific content blocks (text sections, captioned
 images, video players, callouts), not a generic layout builder. Every Layout
 primitives are internal CSS implementation details: no stack/grid/cluster
-components, CSS controls, or HTML source panels are exposed in the app showcase.
-
-In Advanced mode, **Settings > Templates and website assets** explicitly exports
-`webeasy_templates/templates/*.html` (including `master.html`) and
-`webeasy_templates/components/*.html` together with public `assets/` files to a
-configured hosting destination and upload subfolder. Edit its HTML, CSS,
-JavaScript, images, or fonts on the server, then **Load templates and assets from
-hosting**. All expected template files and required
-assets must load and validate before either local collection is replaced.
-Unrelated destination files are kept; hidden platform metadata is ignored on import.
-Trusted native editor/generator resources cannot be overridden. Loaded sources and assets are
-saved in SQLite and survive restarts and app updates; previews, exports, and the
-next publish use them. Ordinary website export/publishing includes required
-assets but never automatically copies editable template sources.
-For the existing **Settings > Templates > Load templates from server** action,
-explicitly export and upload `webeasy_templates` to your hosting first.
-This loads existing registered templates, not new catalog
-entries. Each file is limited to 256 KiB. Loading templates does not save or
-replace your page/news content.
-
-The Templates screen lists **Page templates** and **Reusable partials** in both
-editor modes. Every catalog entry can be opened to read/select its current source
-and preview its example, including loaded server overrides. Loading server
-templates remains an Advanced-mode action.
+components or CSS controls are exposed in the editor.
 
 The engine is Mustach 1.2.10 (0BSD) with cJSON 1.7.19 (MIT), Lexbor 2.5.0
 (Apache-2.0 HTML5/URL parsing) and utf8proc 2.10.0 (MIT/Unicode normalization), vendored under
@@ -405,9 +375,9 @@ Native save, preview, export and publishing send project JSON directly to shared
 C on a worker thread. C validates and normalizes the project, sanitizes rich HTML,
 prepares routes/navigation/template contexts, renders HTML and collects media
 references. No JavaScript or WebView participates in that generation path.
-The helper WebView remains for other utilities such as change comparisons,
-connection/settings parsing and template examples; rich editing and website
-display also still use WebViews.
+The helper WebView remains for utilities such as change comparisons and
+invitation QR generation on Android; rich editing and website display also
+still use WebViews.
 
 The commented implementation is split by responsibility:
 
@@ -418,7 +388,7 @@ NativeRenderer.generate()
         -> html.c: HTML sanitization, link/media rules, Unicode heading IDs
         -> renderer.c: expand() -> render() -> Mustach callbacks
      -> site.c: referenced_media()
-  -> native SQLite save / preview / ZIP export / hosting upload
+  -> shared-server save and publish / native preview and export
 ```
 
 `webeasy_render()` is the lower-level template API; `webeasy_prepare()` exposes
@@ -471,10 +441,8 @@ WebView. A serialized draft snapshot keeps worker execution isolated from edits.
 The APK is generated in `app/build/outputs/apk/debug/`.
 Previews use AndroidX WebKit's local HTTPS asset loader, not unrestricted file URLs.
 
-Android's hosting QR camera uses a full-resolution photo instead of a thumbnail.
+Android's invitation QR camera uses a full-resolution photo instead of a thumbnail.
 The temporary capture file is deleted after loading the image or cancelling the camera.
-Uninstalling Android removes its Keystore key, so restoring app files alone does
-not restore hosting credentials. Import the hosting setup QR again to re-pair.
 
 ## Current boundaries
 
@@ -487,24 +455,6 @@ sheet, and iOS exports a website folder through Files. Only referenced media,
 generated HTML and website assets are exported, never the editable SQLite
 database, editor, catalog, or hosting credentials.
 
-Advanced **Settings > Database and media backups** remembers an absolute private
-server directory and uses the same FTP/FTPS/SFTP hosting credentials. The directory
-must already exist outside the configured website directory, including its upload
-subfolders. Both server paths must be absolute. Configure the web server so this
-private directory is not publicly served; the app cannot verify access rules or
-server path aliases. Backups are created only when **Back up now** is pressed. Each UTC
-`yyyy-MM-dd_HH-mm-ss-SSSZ` folder contains a consistent `webeasy.sqlite`
-snapshot, all `media/` files, and a final `webeasy-backup.json` checksum manifest.
-Sources/assets stored in SQLite and the published-content baseline are included;
-unsaved drafts and hosting credentials are not. Select any completed backup to
-restore after confirmation. Files, database integrity, schema, and media are
-validated before replacement; private recovery storage protects interrupted restores.
-After each successful backup, only verified app-owned directories strictly older
-than 14 days are removed. Modified, incomplete, and unrelated directories are kept.
-No local folder picker is used for customization or backup/restore. Previous local
-backups are left untouched. Hosting credentials remain separate and must never go
-in the website bundle.
-
 The native **Changes** tab has separate **Unsaved** and **Unpublished** views,
 with before/after values for changed content, ordering, and homepage selection.
 Added or removed pages and news show only their title and date, without their
@@ -516,7 +466,6 @@ snapshot survives app restarts. Older installations start tracking after their
 first successful publish from a version that supports snapshots. These are local
 content comparisons, not a check of server files or hosting settings.
 
-**Templates** opens selectable template source code, with a **Preview** action.
 Image/video details open in a full-screen native view. Image import optionally
 accepts a maximum pixel width and JPEG quality percentage, with selectable common
 presets and custom values. Advanced mode starts both presets at **None**;
@@ -558,23 +507,6 @@ and article pages. Pages with subpages have an
 `<aside>` navigation shared by their descendants, with the current link marked
 active and `aria-current="page"`.
 
-Publishing validates FTPS certificates and asks you to compare and trust a new
-SFTP server's SHA-256 host-key fingerprint before sending the password. Changed
-trusted keys stop publishing. Plain FTP requires confirmation and is unencrypted.
-Matching generated files are overwritten and `index.html` is uploaded last.
-Unrelated remote files, previously published pages, and unused remote media are
-not deleted automatically. A failed upload can leave a partially updated website;
-retry after correcting the connection or permissions.
-
-In Hosting, set **Public URL prefix** and **Upload subfolder** separately, then
-choose **Save publishing settings**. Use `/` for a domain-root website and leave
-the upload subfolder blank to publish directly into the QR's saved destination.
-For a nested deployment, the public prefix is its full public path (for example
-`/site/`), while the upload subfolder is relative to the saved FTP/SFTP directory
-(for example `site`). Homepage links show and store `/`; publishing resolves them
-and older `index.html` links to the configured prefix. A blank public prefix uses
-relative home links. Publishing uses these settings; exports and previews stay portable. Settings are kept with
-secured hosting credentials, not in the content database or exported website.
 The Rsbuild catalog at `/` is separate from its generated example site, whose
 homepage is `/home.html`; example logos return there rather than to the catalog.
 
@@ -645,15 +577,6 @@ QR publicly. Prefer SFTP or explicit-TLS FTPS; plain FTP is unencrypted.
 You can also open `/provision.svg` to view the QR image directly. Both routes
 are private-LAN-only and no-cache; the generated image is never written to disk.
 
-In **Settings → Hosting tools** (Advanced mode), choose **Read QR from picture** to import a saved
-QR or screenshot, or **Take a QR picture** to use the camera. Pictures are decoded
-on-device and never added to website media or uploaded. Credentials are stored in
-iOS Keychain or encrypted with Android Keystore, never in the content database.
-Importing a QR does not connect to the server. **Enter hosting manually** offers the
-same fields (protocol, host, port, username, password, destination folder) and runs them
-through the same validation. The upload subfolder and public URL prefix are shown only
-in Advanced mode. The QR's versioned JSON contract is:
-
 ```text
 version: 1
 kind: "webeasy-publish"
@@ -666,10 +589,8 @@ connection:
   directory: absolute remote path
 ```
 
-The apps validate this schema and reject other QR formats or future versions.
-Future publishing must verify SSH host keys or TLS certificates. The provisioning
-page, QR-generation library, and local credentials are excluded from production
-website and native bundles; only the shared QR validator is packaged.
+Current native apps accept invitation QR codes only. The provisioning page,
+QR-generation library, and local credentials are excluded from production builds.
 
 ## Task runner and development hosting
 
@@ -710,13 +631,12 @@ existing configuration for another host. Open `/provision.html` on this machine 
 another private-LAN device
 to scan its QR. Existing development configurations with destination `/` are
 updated to `/public` without changing credentials. Move previously uploaded
-public files into `dev-host/public/`, then reimport the QR in existing apps to
-update their saved destination. Anyone on that LAN can view the credential QR. Public-network
+public files into `dev-host/public/`. Anyone on that LAN can view the credential QR. Public-network
 clients are rejected using the socket address, not forwarded headers; same-origin
 and Host checks still apply. Plain FTP is only for trusted LAN testing; do not
 expose this development server to the internet.
-The development FTP server allows 16 control connections per client (64 total)
-to accommodate iOS connection pooling; idle control sessions expire after
+The development FTP server allows 16 control connections per client (64 total);
+idle control sessions expire after
 60 seconds. Files being actively transferred are not treated as idle.
 
 To test app-store uploads against this development FTP host, use the publisher's

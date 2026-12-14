@@ -36,7 +36,7 @@ struct ChangesView: View {
                     Text(ui(published
                          ? "Current content compared with the last successful publish recorded on this device. This does not inspect the server."
                          : "Current content compared with the last local save."))
-                    Text("Content changes only; hosting settings are not included.")
+                    Text("Content changes only.")
                         .foregroundStyle(.secondary)
                     if loading { ProgressView() }
                     if !message.isEmpty { Text(ui(message)) }

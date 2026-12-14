@@ -71,18 +71,6 @@ class ContentStore(private val context: Context, val api: SharedApi) : AutoClose
             .put("assets", JSONObject(assets.mapValues { Base64.getEncoder().encodeToString(it.value) })), write = true)
     }
 
-    fun backupSnapshot(): File {
-        val snapshot = api.json("backup")
-        val directory = File(context.cacheDir, "backup-${UUID.randomUUID()}").apply { check(mkdirs()) }
-        try { File(directory, "webeasy-site.json").writeText(snapshot.toString()); return directory }
-        catch (error: Exception) { directory.deleteRecursively(); throw error }
-    }
-
-    fun restoreSnapshot(directory: File) {
-        api.json("backup", "PUT", JSONObject(File(directory, "webeasy-site.json").readText()), write = true)
-        mediaDirectory.listFiles()?.forEach(File::delete)
-    }
-
     private fun imageSize(originalWidth: Int, originalHeight: Int, width: Int?): Pair<Int, Int> {
         require(originalWidth > 0 && originalHeight > 0) { "Cannot read this image. Choose JPEG or PNG." }
         val targetWidth = minOf(width ?: originalWidth, originalWidth)

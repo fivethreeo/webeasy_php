@@ -60,19 +60,6 @@ struct StarterSiteTests {
         precondition(actualSources == expectedSources)
         let reopenedCSS = try exportedCSS(store!)
         precondition(reopenedCSS == css)
-        let legacy = try store!.backupSnapshot()
-        defer { try? files.removeItem(at: legacy) }
-        precondition(sqlite3_open(legacy.appendingPathComponent("webeasy.sqlite").path, &database) == SQLITE_OK)
-        precondition(sqlite3_exec(database,
-            "ALTER TABLE pages DROP COLUMN author; ALTER TABLE pages DROP COLUMN subtitle; PRAGMA user_version = 4;",
-            nil, nil, nil) == SQLITE_OK)
-        sqlite3_close(database)
-        try store!.restoreSnapshot(legacy)
-        let migrated = try store!.project()
-        let migratedPage = (migrated["pages"] as! [[String: Any]])[0]
-        precondition(migratedPage["title"] as! String == "Keep my site")
-        precondition(migratedPage["author"] as! String == "")
-        precondition(migratedPage["subtitle"] as! String == "")
         // Deleting all editable pages/news must remain empty after another launch.
         try store!.save(["version": 1, "pages": [[String: Any]](), "news": [[String: Any]]()])
         store = nil

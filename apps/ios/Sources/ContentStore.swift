@@ -101,22 +101,6 @@ final class ContentStore: @unchecked Sendable {
             "assets": assets.mapValues { $0.base64EncodedString() }], write: true)
         try setSources(templates)
     }
-    func backupSnapshot() throws -> URL {
-        let data = try JSONSerialization.data(withJSONObject: api.json("backup"))
-        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("Webeasy-backup-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
-        do { try data.write(to: directory.appendingPathComponent("webeasy-site.json"), options: .atomic); return directory }
-        catch { try? FileManager.default.removeItem(at: directory); throw error }
-    }
-    func restoreSnapshot(_ directory: URL) throws {
-        let data = try Data(contentsOf: directory.appendingPathComponent("webeasy-site.json"))
-        _ = try api.json("backup", method: "PUT", body: object(data), write: true)
-        let fileManager = FileManager.default
-        for url in try fileManager.contentsOfDirectory(at: mediaDirectory, includingPropertiesForKeys: nil) {
-            try fileManager.removeItem(at: url)
-        }
-    }
-
     private func text(_ record: [String: Any], _ key: String, required: Bool = false) throws -> String {
         guard let value = record[key] as? String,
               !required || !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
