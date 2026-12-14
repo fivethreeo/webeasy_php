@@ -37,7 +37,8 @@ struct DirectoryToolsTests {
 
         let snapshot = root.appendingPathComponent("snapshot", isDirectory: true)
         try files.createDirectory(at: snapshot.appendingPathComponent("media"), withIntermediateDirectories: true)
-        try Data("database fixture".utf8).write(to: snapshot.appendingPathComponent("webeasy.sqlite"))
+        try Data(#"{"version":1,"project":{"pages":[],"news":[],"media":[]},"templates":{},"assets":{},"media":{}}"#.utf8)
+            .write(to: snapshot.appendingPathComponent("webeasy-site.json"))
         try Data([1, 2, 3]).write(to: snapshot.appendingPathComponent("media/photo.png"))
         let destination = root.appendingPathComponent("backups", isDirectory: true)
         try files.createDirectory(at: destination, withIntermediateDirectories: false)
