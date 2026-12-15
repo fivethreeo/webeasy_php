@@ -147,7 +147,10 @@ backup schedule. Backup setup uses your active AWS CLI v2 profile
 and region
 (`us-east-1` if no region is set), creates or reuses a private Webeasy bucket
 in that account and region, and assigns a prefix based only on the project name.
-It schedules backups at **03:15 server time**.
+It schedules backups at **03:15 server time**. On the managed bucket, the
+project's existing and future backups expire after **14 days**. Setup preserves
+other lifecycle rules. If you enable bucket versioning, configure noncurrent
+version expiration separately to remove old backup data.
 To use a named profile, sign in with `aws sso login --profile PROFILE` and
 run `AWS_PROFILE=PROFILE python3 scripts/deploy_php.py setup-backups --project NAME`.
 
@@ -155,7 +158,8 @@ To use your own bucket, pass `--bucket NAME` to `setup-backups`. The bucket must
 already exist in the active account and region and have all four S3 Block
 Public Access settings enabled.
 The installer verifies the bucket (`s3:ListBucket` and
-`s3:GetBucketPublicAccessBlock`) without changing its settings.
+`s3:GetBucketPublicAccessBlock`) without changing its settings. Configure backup
+expiration yourself on a bucket supplied with `--bucket`.
 
 Use `--project NAME` to store backups under `webeasy/backups/NAME/`. The default
 project is `webeasy_php`.
@@ -168,7 +172,8 @@ The installer creates a dedicated IAM user under `/webeasy-backup/`, with
 over HTTPS with SSE-S3. It installs the user's access key over SSH into a `0600`
 file in `state/`. It does not copy your local AWS credentials to the server.
 The local identity needs `s3:ListBucket`, `s3:CreateBucket`, and
-`s3:PutBucketPublicAccessBlock` for the managed bucket, plus `iam:GetUser`,
+`s3:PutBucketPublicAccessBlock`, `s3:GetLifecycleConfiguration`, and
+`s3:PutLifecycleConfiguration` for the managed bucket, plus `iam:GetUser`,
 `iam:ListUserTags`, `iam:CreateUser`,
 `iam:TagUser`, `iam:PutUserPolicy`, `iam:ListAccessKeys`, `iam:CreateAccessKey`,
 and `iam:DeleteAccessKey` (rollback), scoped to the deployment users. The

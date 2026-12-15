@@ -48,6 +48,7 @@ fi
         self.active = []
         self.bucket_exists = False
         self.bucket_error = None
+        self.lifecycle = None
         self.public_access = dict.fromkeys(("BlockPublicAcls", "IgnorePublicAcls",
                                            "BlockPublicPolicy", "RestrictPublicBuckets"), True)
         aws_env = patch.dict(os.environ, {"AWS_REGION": "", "AWS_DEFAULT_REGION": "", "AWS_PROFILE": "local",
@@ -95,6 +96,17 @@ fi
         elif action == "get-public-access-block":
             self.assertIn("--expected-bucket-owner", args)
             result = {"PublicAccessBlockConfiguration": self.public_access}
+        elif action == "get-bucket-lifecycle-configuration":
+            self.assertIn("--expected-bucket-owner", args)
+            if self.lifecycle is None:
+                return subprocess.CompletedProcess(args, 1, b"", b"error (NoSuchLifecycleConfiguration)")
+            result = self.lifecycle
+        elif action == "put-bucket-lifecycle-configuration":
+            self.assertIn("--expected-bucket-owner", args)
+            self.lifecycle = json.loads(args[args.index("--lifecycle-configuration") + 1])
+            if "--transition-default-minimum-object-size" in args:
+                self.lifecycle["TransitionDefaultMinimumObjectSize"] = args[
+                    args.index("--transition-default-minimum-object-size") + 1]
         elif action == "get-user":
             if self.user is None:
                 return subprocess.CompletedProcess(args, 1, b"", b"error (NoSuchEntity)")
@@ -158,6 +170,9 @@ fi
         self.assertIn("0 2 * * * /bin/other-job\n15 03 * * * ", self.cron.read_text())
         self.assertEqual(self.cron.read_text().count("webeasy-backup:"), 1)
         self.assertEqual(sum("create-access-key" in args for args in self.calls), 1)
+        self.assertEqual(sum("put-bucket-lifecycle-configuration" in args for args in self.calls), 1)
+        self.assertEqual(self.lifecycle["Rules"], [{"ID": "expire-webeasy_php-backups-after-14-days",
+            "Status": "Enabled", "Filter": {"Prefix": "webeasy/backups/webeasy_php/"}, "Expiration": {"Days": 14}}])
         [create] = [args for args in self.calls if "create-bucket" in args]
         self.assertIn("LocationConstraint=eu-north-1", create)
         self.assertNotIn(self.secret, str(self.calls))
@@ -178,6 +193,21 @@ fi
         [create] = [args for args in self.calls if "create-bucket" in args]
         self.assertNotIn("--create-bucket-configuration", create)
 
+    def test_backup_expiration_preserves_other_rules_and_transition_default(self):
+        self.deploy()
+        self.bucket_exists = True
+        other_rule = {"ID": "other-project", "Status": "Enabled",
+                      "Filter": {"Prefix": "webeasy/backups/webeasy_php-other/"}, "Expiration": {"Days": 30}}
+        own_rule = {"ID": "expire-webeasy_php-backups-after-14-days", "Status": "Disabled",
+                    "Filter": {"Prefix": "webeasy/backups/webeasy_php/"}, "Expiration": {"Days": 7}}
+        self.lifecycle = {"Rules": [other_rule, own_rule],
+                          "TransitionDefaultMinimumObjectSize": "varies_by_storage_class"}
+        self.backup.provision(self.remote)
+        self.assertEqual(self.lifecycle, {
+            "Rules": [other_rule, {**own_rule, "Status": "Enabled", "Expiration": {"Days": 14}}],
+            "TransitionDefaultMinimumObjectSize": "varies_by_storage_class",
+        })
+
     def test_bucket_override_is_used_without_modifying_bucket(self):
         self.deploy()
         self.bucket_exists = True
@@ -186,6 +216,7 @@ fi
         self.assertTrue(self.policy["Statement"][0]["Resource"].startswith(
             "arn:aws:s3:::existing-backups/webeasy/backups/"))
         self.assertFalse(any("create-bucket" in args or "put-public-access-block" in args for args in self.calls))
+        self.assertFalse(any("put-bucket-lifecycle-configuration" in args for args in self.calls))
 
     def test_bucket_override_must_exist_and_block_public_access(self):
         self.deploy()

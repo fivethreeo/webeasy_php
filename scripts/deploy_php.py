@@ -379,10 +379,12 @@ fi"""
 
 class Backup:
     hour, minute = "03", "15"
+    retention_days = 14
 
     def __init__(self, bucket=None, project=DEFAULT_PROJECT):
         self.bucket_override = bucket
         self.prefix = f"webeasy/backups/{project}"
+        self.expiration_rule_id = f"expire-{project}-backups-after-14-days"
 
     @staticmethod
     def profile():
@@ -476,7 +478,8 @@ class Backup:
                 except DeployError:
                     raise DeployError(f"Cron setup failed and the new key could not be revoked. Review IAM user {username}.") from None
             raise
-        return f"Nightly backups scheduled at {self.hour}:{self.minute} (server time) to s3://{self.bucket}/{self.prefix}/."
+        retention = "" if self.bucket_override else f" Backups expire after {self.retention_days} days."
+        return f"Nightly backups scheduled at {self.hour}:{self.minute} (server time) to s3://{self.bucket}/{self.prefix}/.{retention}"
 
     def ensure_bucket(self, account):
         target = ("--bucket", self.bucket, "--expected-bucket-owner", account)
@@ -502,6 +505,29 @@ class Backup:
             return
         self.aws("s3api", "put-public-access-block", *target, "--public-access-block-configuration",
                  "BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true")
+        self.ensure_backup_expiration(target)
+
+    def ensure_backup_expiration(self, target):
+        config = self.aws("s3api", "get-bucket-lifecycle-configuration", *target,
+                          missing=b"(NoSuchLifecycleConfiguration)") or {}
+        rules = config.get("Rules", [])
+        prefix_filter = {"Prefix": f"{self.prefix}/"}
+        expiration = {"Days": self.retention_days}
+        for rule in rules:
+            if rule.get("ID") == self.expiration_rule_id:
+                if rule.get("Filter") != prefix_filter:
+                    raise DeployError("The S3 backup expiration rule ID is already used by a different filter.")
+                if rule.get("Status") == "Enabled" and rule.get("Expiration") == expiration:
+                    return
+                rule.update(Status="Enabled", Expiration=expiration)
+                break
+        else:
+            rules.append({"ID": self.expiration_rule_id, "Status": "Enabled",
+                          "Filter": prefix_filter, "Expiration": expiration})
+        minimum = config.get("TransitionDefaultMinimumObjectSize")
+        transition = ("--transition-default-minimum-object-size", minimum) if minimum else ()
+        self.aws("s3api", "put-bucket-lifecycle-configuration", *target, *transition,
+                 "--lifecycle-configuration", json.dumps({"Rules": rules}))
 
 
 def main():
