@@ -477,7 +477,7 @@ private struct SharedSignIn: View {
                     joining.toggle(); password = ""; invitation = ""; model.status = ""
                 }
                 let contact = try? SharedApi(joining ? (inviteServer ?? "") : server)
-                PrivacyNotice()
+                AppHelpLinks()
                 if let contact {
                     NavigationLink("Support") {
                         Form { SharedContact(address: contact.address) }
@@ -522,10 +522,11 @@ private struct SharedContact: View {
     }
 }
 
-private struct PrivacyNotice: View {
+private struct AppHelpLinks: View {
     var body: some View {
         Text("Webeasy publishes to your website, not to social media.")
         Link("Privacy policy", destination: URL(string: "https://webeasy.cavabonga.no/privacy/")!)
+        Link("Webeasy support", destination: URL(string: "https://webeasy.cavabonga.no/support/")!)
     }
 }
 
@@ -831,7 +832,7 @@ struct EditorView: View {
                     Text(ui(model.status))
                 }
                 Section("Support and privacy") {
-                    PrivacyNotice()
+                    AppHelpLinks()
                     if let address = model.store?.api.address {
                         SharedContact(address: address)
                     }

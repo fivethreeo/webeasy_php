@@ -267,6 +267,7 @@
     <string name="ui_e0f4e6032ff5" formatted="false">"Webeasy-invitasjon"</string>
     <string name="ui_cad67a7e2471" formatted="false">"Webeasy publiserer på nettstedet ditt, ikke i sosiale medier."</string>
     <string name="ui_6db1446c1dab" formatted="false">"Webeasy sender påloggingsopplysningene dine, endringene dine og opplastede medier til Webeasy-serveren du velger. Serveren håndterer kontoen din og tilgangen til det delte nettstedet."</string>
+    <string name="ui_7e1272823fe5" formatted="false">"Brukerstøtte for Webeasy"</string>
     <string name="ui_dcdd2d4c15ca" formatted="false">"Språk på nettsted"</string>
     <string name="ui_a76ef19d56df" formatted="false">"Forhåndsvisning av nettstedet"</string>
     <string name="ui_7e40e49ce25b" formatted="false">"Nettsiden er publisert, men kopien for endringssporing kunne ikke lagres."</string>

@@ -267,6 +267,7 @@
     <string name="ui_e0f4e6032ff5" formatted="false">"Webeasy invitation"</string>
     <string name="ui_cad67a7e2471" formatted="false">"Webeasy publishes to your website, not to social media."</string>
     <string name="ui_6db1446c1dab" formatted="false">"Webeasy sends your sign-in details, edits, and uploaded media to the Webeasy server you choose. Your server manages your account and access to the shared site."</string>
+    <string name="ui_7e1272823fe5" formatted="false">"Webeasy support"</string>
     <string name="ui_dcdd2d4c15ca" formatted="false">"Website language"</string>
     <string name="ui_a76ef19d56df" formatted="false">"Website preview"</string>
     <string name="ui_7e40e49ce25b" formatted="false">"Website published, but its change snapshot could not be saved."</string>
