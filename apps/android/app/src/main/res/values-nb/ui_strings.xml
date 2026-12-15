@@ -265,6 +265,7 @@
     <string name="ui_5891ab1a7aca" formatted="false">"Vent til den gjeldende operasjonen er ferdig."</string>
     <string name="ui_ccc408aed033" formatted="false">"Nettadresse til Webeasy-API-et"</string>
     <string name="ui_e0f4e6032ff5" formatted="false">"Webeasy-invitasjon"</string>
+    <string name="ui_cad67a7e2471" formatted="false">"Webeasy publiserer på nettstedet ditt, ikke i sosiale medier."</string>
     <string name="ui_6db1446c1dab" formatted="false">"Webeasy sender påloggingsopplysningene dine, endringene dine og opplastede medier til Webeasy-serveren du velger. Serveren håndterer kontoen din og tilgangen til det delte nettstedet."</string>
     <string name="ui_dcdd2d4c15ca" formatted="false">"Språk på nettsted"</string>
     <string name="ui_a76ef19d56df" formatted="false">"Forhåndsvisning av nettstedet"</string>

@@ -268,6 +268,7 @@ internal object UiCatalog {
         "Wait for the current operation to finish." to R.string.ui_5891ab1a7aca,
         "Webeasy API URL" to R.string.ui_ccc408aed033,
         "Webeasy invitation" to R.string.ui_e0f4e6032ff5,
+        "Webeasy publishes to your website, not to social media." to R.string.ui_cad67a7e2471,
         "Webeasy sends your sign-in details, edits, and uploaded media to the Webeasy server you choose. Your server manages your account and access to the shared site." to R.string.ui_6db1446c1dab,
         "Website language" to R.string.ui_dcdd2d4c15ca,
         "Website preview" to R.string.ui_a76ef19d56df,
