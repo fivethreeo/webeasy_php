@@ -11,6 +11,8 @@ targets:
       - sdk: libsqlite3.tbd
     sources:
       - Sources
+      - path: Resources/PrivacyInfo.xcprivacy
+        buildPhase: resources
       - path: Resources/Website
         type: folder
         buildPhase: resources
