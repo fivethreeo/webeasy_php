@@ -1,0 +1,16 @@
+{
+    "name": "fivethreeo/webeasy-renderer",
+    "require": {
+        "php": ">=8.3",
+        "ext-dom": "*",
+        "ext-intl": "*",
+        "ext-mbstring": "*",
+        "aws/aws-sdk-php": "^3.0",
+        "mensbeam/html-parser": "^1.4.6",
+        "rowbot/url": "^4.1"
+    },
+    "config": {
+        "platform": { "php": "8.3.0" },
+        "allow-plugins": false
+    }
+}

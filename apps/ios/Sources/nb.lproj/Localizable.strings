@@ -2,6 +2,7 @@
 "(empty)" = "(tom)";
 "Accept an invitation" = "Godta en invitasjon";
 "Accept invitation" = "Godta invitasjonen";
+"Account and site data" = "Konto- og nettstedsdata";
 "Add" = "Legg til";
 "Add aside" = "Legg til tilleggsinnhold";
 "Add cover image" = "Legg til forsidebilde";
@@ -16,6 +17,7 @@
 "Alternative text" = "Alternativ tekst";
 "Alternative text (images)" = "Alternativ tekst (bilder)";
 "Any time" = "Alle klokkeslett";
+"App privacy contact" = "Personvernkontakt for appen";
 "Asides" = "Tilleggsinnhold";
 "Author" = "Forfatter";
 "Author (optional)" = "Forfatter (valgfritt)";
@@ -24,10 +26,12 @@
 "Backing up saved database and media..." = "Sikkerhetskopierer lagret database og medier …";
 "Before" = "Før";
 "Bold" = "Fet";
+"Browser drafts are not stored or published." = "Utkast i nettleseren lagres eller publiseres ikke.";
 "Bulleted list" = "Punktliste";
 "Bullets" = "Punktliste";
 "Camera is unavailable." = "Kameraet er ikke tilgjengelig.";
 "Cancel" = "Avbryt";
+"Cannot connect to the Webeasy server. Check its URL and browser editor access." = "Kan ikke koble til Webeasy-serveren. Kontroller nettadressen og tilgangen for nettleserredigering.";
 "Cannot connect to Webeasy." = "Kan ikke koble til Webeasy.";
 "Cannot create invitation." = "Kan ikke opprette invitasjonen.";
 "Cannot generate content." = "Kan ikke generere innhold.";
@@ -70,7 +74,9 @@
 "Date field" = "Datofelt";
 "Delete" = "Slett";
 "Delete account" = "Slett konto";
+"Delete your account" = "Slett kontoen din";
 "Delete your account?" = "Vil du slette kontoen din?";
+"Device access" = "Tilgang på enheten";
 "Discard unsaved changes?" = "Vil du forkaste ulagrede endringer?";
 "Don't save" = "Ikke lagre";
 "Done" = "Ferdig";
@@ -88,6 +94,7 @@
 "Enter a URL" = "Skriv inn en URL";
 "Enter a valid password." = "Skriv inn et gyldig passord.";
 "Enter a valid username." = "Skriv inn et gyldig brukernavn.";
+"Enter an HTTPS Webeasy API URL without credentials, a query, or a fragment." = "Skriv inn en HTTPS-adresse til Webeasy-API-et uten påloggingsopplysninger, spørring eller fragment.";
 "Export" = "Eksporter";
 "Exported snapshot excludes newer edits." = "Den eksporterte kopien inneholder ikke nyere endringer.";
 "Figure details" = "Mediedetaljer";
@@ -101,6 +108,7 @@
 "Heading 4" = "Overskrift 4";
 "Heading 5" = "Overskrift 5";
 "Heading 6" = "Overskrift 6";
+"Home" = "Hjem";
 "Image" = "Bilde";
 "Image details" = "Bildedetaljer";
 "Image optimization (optional)" = "Bildeoptimalisering (valgfritt)";
@@ -111,6 +119,7 @@
 "Insert link" = "Sett inn lenke";
 "Insert or edit link" = "Sett inn eller rediger lenke";
 "Insert video" = "Sett inn video";
+"Invalid Webeasy session." = "Ugyldig Webeasy-økt.";
 "Invitation QR code" = "QR-kode for invitasjon";
 "Invite user" = "Inviter bruker";
 "Italic" = "Kursiv";
@@ -145,7 +154,6 @@
 "Numbered list" = "Nummerert liste";
 "Numbers" = "Nummerert liste";
 "OK" = "OK";
-"Open contact page" = "Åpne kontaktsiden";
 "Opening local SQLite project..." = "Åpner lokalt SQLite-prosjekt …";
 "Ordered list" = "Nummerert liste";
 "Page" = "Side";
@@ -169,6 +177,7 @@
 "Publish website" = "Publiser nettside";
 "Publish website?" = "Publiser nettsiden?";
 "Published snapshot excludes newer edits." = "Den publiserte kopien inneholder ikke nyere endringer.";
+"Publishing and backups" = "Publisering og sikkerhetskopier";
 "Publishing paths" = "Publiseringsstier";
 "Publishing website..." = "Publiserer nettsiden …";
 "Quote" = "Sitat";
@@ -195,6 +204,7 @@
 "Saved and published." = "Lagret og publisert.";
 "Saved locally to SQLite." = "Lagret lokalt i SQLite.";
 "Saved securely on this device. The connection is checked when you publish." = "Lagret sikkert på denne enheten. Tilkoblingen kontrolleres når du publiserer.";
+"Saving publishes your site content and referenced media to the website. Your site operator manages server logs and backups. Contact them about how long they keep that data." = "Når du lagrer, publiseres innholdet og mediene som brukes, på nettstedet. Nettstedsansvarlig håndterer serverlogger og sikkerhetskopier. Kontakt vedkommende for å få vite hvor lenge disse dataene beholdes.";
 "Scan in Webeasy or share the link. It expires after 24 hours or after one use." = "Skann i Webeasy eller del lenken. Den utløper etter 24 timer eller etter én gangs bruk.";
 "Search titles" = "Søk etter tittel";
 "Secondary title" = "Undertittel";
@@ -209,7 +219,11 @@
 "Short content formatting" = "Formatering av kort innhold";
 "Show changes" = "Vis endringer";
 "Sign in" = "Logg inn";
+"Sign in for previews" = "Logg inn for å forhåndsvise";
+"Sign in to a Webeasy server to preview." = "Logg inn på en Webeasy-server for å forhåndsvise.";
 "Sign out" = "Logg ut";
+"Signed in for previews. Browser edits are not published." = "Du er logget inn for å forhåndsvise. Endringer i nettleseren publiseres ikke.";
+"Signed out." = "Du er logget ut.";
 "Simple" = "Enkel";
 "Simple hides sections and covers. Advanced shows all options." = "Enkel modus skjuler seksjoner og forsidebilder. Avansert modus viser alle valgene.";
 "Simple page" = "Enkel side";
@@ -218,13 +232,19 @@
 "Strikethrough" = "Gjennomstreking";
 "Subheading (optional)" = "Undertittel (valgfritt)";
 "Subpages" = "Undersider";
+"Support" = "Brukerstøtte";
 "Support and privacy" = "Brukerstøtte og personvern";
 "Take a picture of a Webeasy invitation QR code." = "Ta et bilde av QR-koden for en Webeasy-invitasjon.";
 "Take a QR picture" = "Ta bilde av QR-kode";
+"That URL did not return a Webeasy API response." = "Nettadressen svarte ikke som et Webeasy-API.";
+"The app remembers your server address and editor preferences on your device. It uses the camera or selected photos only when you choose to scan an invitation or add media." = "Appen lagrer serveradressen din og redigeringsinnstillingene på enheten. Den bruker kameraet eller utvalgte bilder bare når du velger å skanne en invitasjon eller legge til medier.";
 "The operation failed." = "Operasjonen mislyktes.";
+"The Webeasy server could not complete the request." = "Webeasy-serveren kunne ikke fullføre forespørselen.";
+"This page was not rendered." = "Denne siden ble ikke generert.";
 "This removes site access and signs the user out on all devices." = "Dette fjerner tilgangen til nettstedet og logger brukeren ut på alle enheter.";
 "Time" = "Klokkeslett";
 "Title" = "Tittel";
+"To delete your account, sign in and choose Delete account in Settings. This revokes your sessions but does not remove shared website content. Contact your site operator for other privacy requests." = "Logg på og velg Slett konto i Innstillinger for å slette kontoen din. Du logges ut på alle enheter, men delt nettstedsinnhold fjernes ikke. Kontakt nettstedsansvarlig for andre personvernforespørsler.";
 "Underline" = "Understreking";
 "Undo" = "Angre";
 "Unknown" = "Ukjent";
@@ -242,8 +262,11 @@
 "Video details" = "Videodetaljer";
 "Viewer" = "Leser";
 "Wait for the current operation to finish." = "Vent til den gjeldende operasjonen er ferdig.";
+"Webeasy API URL" = "Nettadresse til Webeasy-API-et";
 "Webeasy invitation" = "Webeasy-invitasjon";
+"Webeasy sends your sign-in details, edits, and uploaded media to the Webeasy server you choose. Your server manages your account and access to the shared site." = "Webeasy sender påloggingsopplysningene dine, endringene dine og opplastede medier til Webeasy-serveren du velger. Serveren håndterer kontoen din og tilgangen til det delte nettstedet.";
 "Website language" = "Språk på nettsted";
+"Website preview" = "Forhåndsvisning av nettstedet";
 "Website published, but its change snapshot could not be saved." = "Nettsiden er publisert, men kopien for endringssporing kunne ikke lagres.";
 "Website published." = "Nettsiden er publisert.";
 "Website ready to export." = "Nettsiden er klar til eksport.";

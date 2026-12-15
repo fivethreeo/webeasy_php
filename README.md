@@ -2,41 +2,49 @@
 
 ## Deploy the shared PHP site
 
-From this checkout, build the server renderer for the host and package the
-website assets, then start the local configuration UI:
+Ask Copilot to deploy the shared PHP site; it will ask for any missing details
+in chat. To deploy directly, install the locked PHP dependencies and package
+the website assets:
 
 ```sh
-node scripts/build-php-renderer.mjs
+composer install --working-dir=api --no-dev --no-interaction
 npm run package:website
-python3 scripts/deploy_php.py
 ```
 
-Open **http://127.0.0.1:8765/**. Enter an SSH alias or `user@host` and a dedicated
+Use an SSH alias or `user@host` and a dedicated
 absolute install directory outside any existing web document root. The SSH
 client uses your local SSH config and agent and requires an already trusted host
-key. The host needs Linux tools, a compatible native renderer, and PHP CLI with
-PDO and the chosen database driver. Configure the web server for HTTPS with
-`<install-dir>/current/api/public` as its **only** document root and route API
-requests to `index.php`. Use the same operating-system account for PHP and SSH,
+key. The host needs Linux tools and PHP 8.3+ with `dom`, `intl`, `mbstring`, PDO,
+and the chosen database driver. Composer runs locally; archives include its
+dependencies and do not contain or execute a renderer binary. Use the same-host
+Apache setup below for the public site and API. An API-only hostname can instead
+use `<install-dir>/current/api/public` as its document root. Use the same
+operating-system account for PHP and SSH,
 or arrange equivalent restricted access. Nothing in this tool configures the
-web server or makes the local UI available remotely.
+web server.
 
-Serve `<install-dir>/site/current` from a separate **static-only** site on the
-same server, with script execution and directory listing disabled. Use a separate
-hostname from the PHP API; do not expose the install directory or `state`.
-`site/current` appears after the first successful save. For a manual archive
-install, use a writable `site/` directory beside `api/`; if you swap versioned
-application directories, symlink each release's `site` to the same persistent directory.
+**Save and publish** validates and commits the edited project to the shared
+database. Stale saves are rejected so one collaborator cannot overwrite another's
+changes. Public requests use the saved database directly, including successful
+customization imports and restores. Preview and Export do not change it.
+HTML is rendered on demand and cached privately under `state/render-cache/`
+(`var/render-cache/` for a manual archive by default). A cached page is reusable
+after an edit if its content, navigation, and the templates it uses are unchanged.
+There is no generated site tree or separate render-input snapshot.
 
-**Save and publish** in the app sends only the edited project. The server builds
-the HTML, gathers static assets and referenced media, and replaces the live site
-only after a successful build. It does not need FTP/SFTP credentials from the
-phone. Preview and Export do not change the live site, and restoring a backup or
-updating templates requires a subsequent save to publish those changes.
+For the standalone browser editor, serve `website/dist` on a trusted HTTPS
+origin and open `editor.html`. For a separate API origin, set
+`WEBEASY_EDITOR_ORIGIN` in the API's PHP environment to the exact editor origin
+(for example `https://editor.example.com`, without a trailing slash). With
+Apache CGI you can use `SetEnv WEBEASY_EDITOR_ORIGIN https://editor.example.com`
+where `mod_env` is enabled. Enter the Webeasy API URL and sign in. Browser drafts
+and tokens stay in the tab's memory; previews do not save or publish drafts.
+Use the page selector above the preview to navigate between rendered pages.
+Preview uses the bundled stylesheet and may display only already published
+media from the selected server; scripts in templates do not run in the preview.
 
 By default the deployment keeps SQLite in `<install-dir>/state`, preserved on
-redeploy. Set another database in the UI and click **Save database settings**,
-or save it locally from the CLI:
+redeploy. To use another database, save its settings locally before deploying:
 
 ```sh
 python3 scripts/deploy_php.py configure-db --project NAME \
@@ -45,7 +53,7 @@ python3 scripts/deploy_php.py configure-db --project NAME \
 ```
 
 Use `--db-dsn sqlite` for the default SQLite location, or `mysql:` for
-MySQL/MariaDB. Database settings saved from the UI or CLI are private
+MySQL/MariaDB. Saved database settings are private
 per-project files (`0600`). The next SSH deploy sends them in its private
 upload and tests them before activating the new release. The PHP API and CLI
 then use the same settings. Changing databases does not migrate existing data;
@@ -57,24 +65,54 @@ and `WEBEASY_DB_PASSWORD` in the PHP environment instead.
 
 Create the first administrator on the server with
 `php <install-dir>/current/api/manage.php account USER admin` and supply the
-password on stdin. Leave SSH blank to
-download the application archive for manual deployment instead.
+password on stdin.
 
-The UI remembers the SSH host and install directory after a successful deploy,
-or when you click **Save SSH target**. Targets are stored locally per project
-under `~/.config/webeasy-php/projects/` (or `$XDG_CONFIG_HOME`) without passwords
-or keys. Launch with `--project NAME` to load that project's target. To deploy
-directly to a saved target without opening the UI:
+Save and deploy to an SSH target:
 
 ```sh
+python3 scripts/deploy_php.py configure-ssh --project NAME \
+  --host user@host --install-dir /home/user/webeasy
 python3 scripts/deploy_php.py deploy --project NAME
 ```
 
-Direct deployment does not set up or change S3 backups.
+Previously saved targets still work. Targets are stored per project under
+`~/.config/webeasy-php/projects/` (or `$XDG_CONFIG_HOME`) without passwords or keys.
+`configure-imap --project NAME --imap-host HOST --imap-user USER --imap-password-stdin`
+saves mailbox credentials in a separate owner-only `NAME.imap.json` file in
+that directory. Supply the password privately on stdin. The file is local only:
+it is not uploaded, archived, or used by the PHP site.
+
+Deployment does not set up or change S3 backups. For a manual installation,
+create an archive without database credentials:
+
+```sh
+python3 scripts/deploy_php.py archive --project NAME --output webeasy-php.tar.gz
+```
+
+### Serve the site and `/api/` on Apache shared hosting
+
+Use a dedicated site document root (such as `public_html`) with PHP enabled.
+Apache 2.4 must permit `mod_rewrite`, `.htaccess` overrides for `FileInfo` and
+the listed `Options`, and symlinks to your own files. No new hostname or
+virtual-host configuration is needed.
+
+After the SSH deploy, copy **only** `<install-dir>/current/deploy/apache/.htaccess`
+and `index.php` into the existing document root. Back up any existing `.htaccess`
+and `index.php` before replacing them; these rules reserve the root for Webeasy.
+Set `$install` in `index.php` to the private install directory outside the document
+root. For a manual archive install, set `$app = $install;` in the front controller.
+When upgrading the old Apache setup, remove `webeasy-api.php` and the
+`webeasy-published` symlink from the public directory after cutover. The PHP
+front controller handles both pages and the API; no public symlink is needed.
+The public site is at
+`https://example.com/`; enter `https://example.com/api/` as the server address in
+the app. To check routing before signing in, `/api/contact.json` should return
+JSON and `/api/project` should return HTTP 401. Reserve `/api/` for the API
+rather than a page slug.
 
 ### Update templates and assets from local files
 
-Save the project's SSH target in the UI and deploy the current PHP version
+Save the project's SSH target with `configure-ssh` and deploy the current PHP version
 first. Edit a local folder with `webeasy_templates/templates/`,
 `webeasy_templates/components/`, and `assets/`, using the same filenames as
 the app's customization export. Then run:
@@ -86,8 +124,8 @@ python3 scripts/deploy_php.py customize --project NAME --directory ./customizati
 This replaces the complete shared override batch in one transaction. Both
 `webeasy_templates/` and `assets/` must be present; files omitted from the
 batch no longer override the bundled defaults. To clear all overrides, pass
-both directories empty. The command does not redeploy the application,
-republish the public website, or change backup settings.
+both directories empty. The command does not redeploy the application or change
+backup settings. Public requests use the committed overrides immediately.
 
 ### Manage users
 
@@ -103,24 +141,24 @@ privately.
 
 ### Schedule S3 backups
 
-After deploying over SSH, click **Set up S3 backups** with the same target.
-Opening the UI, deploying, or downloading the app does not create IAM resources
-or change the backup schedule. Backup setup uses your active AWS CLI v2 profile
+After deploying over SSH, run `python3 scripts/deploy_php.py setup-backups --project NAME`.
+Deploying or creating an archive does not create IAM resources or change the
+backup schedule. Backup setup uses your active AWS CLI v2 profile
 and region
 (`us-east-1` if no region is set), creates or reuses a private Webeasy bucket
 in that account and region, and assigns a prefix based only on the project name.
 It schedules backups at **03:15 server time**.
 To use a named profile, sign in with `aws sso login --profile PROFILE` and
-start the UI with `AWS_PROFILE=PROFILE python3 scripts/deploy_php.py`.
+run `AWS_PROFILE=PROFILE python3 scripts/deploy_php.py setup-backups --project NAME`.
 
-To use your own bucket, start the UI with `--bucket NAME`. The bucket must
+To use your own bucket, pass `--bucket NAME` to `setup-backups`. The bucket must
 already exist in the active account and region and have all four S3 Block
-Public Access settings enabled. The UI displays the selected bucket read-only.
+Public Access settings enabled.
 The installer verifies the bucket (`s3:ListBucket` and
 `s3:GetBucketPublicAccessBlock`) without changing its settings.
 
 Use `--project NAME` to store backups under `webeasy/backups/NAME/`. The default
-project is `webeasy_php`. The UI shows the prefix before you enter an SSH target.
+project is `webeasy_php`.
 Moving servers does not change the prefix. Deployments of the same project to
 the same bucket share that prefix; use different project names to separate them.
 Older backups under SSH-derived prefixes are not moved or deleted.
@@ -134,9 +172,11 @@ The local identity needs `s3:ListBucket`, `s3:CreateBucket`, and
 `iam:ListUserTags`, `iam:CreateUser`,
 `iam:TagUser`, `iam:PutUserPolicy`, `iam:ListAccessKeys`, `iam:CreateAccessKey`,
 and `iam:DeleteAccessKey` (rollback), scoped to the deployment users. The
-remote host needs AWS CLI v2 and permission to edit the SSH user's crontab.
+remote host needs PHP CLI with SimpleXML, the bundled AWS SDK, outbound HTTPS
+to S3, and permission to edit the SSH user's crontab. AWS CLI v2 is only needed
+on the local provisioning machine, not on the host.
 
-Running **Set up S3 backups** again for the same target reuses the installed
+Running `setup-backups` again for the same target reuses the installed
 active key and replaces only this deployment's cron entry. No SSH or no local AWS session
 means no new IAM user or cron entry; existing backups stay unchanged.
 Changing the SSH target, project, bucket, AWS account, or region creates a new identity: revoke the
@@ -147,12 +187,21 @@ it. To disable backups, remove its marked `webeasy-backup` line with
 
 ## Shared PHP site: support and account deletion
 
-In the local deployment UI, enter a public support email and HTTPS privacy
-policy URL under **Support and privacy**, then **Save contact details**.
+Set a public support email and HTTPS privacy policy URL:
+
+```sh
+python3 scripts/deploy_php.py configure-contact --project NAME \
+  --support-email support@example.com --privacy-url https://example.com/privacy
+```
+
+Omitted fields are cleared. Run `configure-contact` with neither option to clear both.
 Settings are saved per project. SSH deployments and newly downloaded archives
-include them; they appear in the native apps and on the API's public `/contact`
-page. Clear both fields and save to remove them on the next deploy. Use a public
-support address, not a private deployment contact or credentials.
+include them. The support email appears in the native apps and on the API's
+public `/contact` page; the optional site policy URL appears on that public page.
+Use a public support address, not a private deployment contact or credentials.
+
+The iOS and Android apps include a **Privacy policy** that can be read offline
+before signing in and from Settings. It opens inside the app.
 
 In either app, open **Settings > Shared site > Delete account** (the action is
 beside **Sign out** on Android). Deletion removes the login and revokes every
@@ -166,8 +215,8 @@ USERNAME admin` and supply the password on stdin.
 Run the backup on the PHP server against the initialized site, with the same
 `WEBEASY_DSN`, `WEBEASY_DB_USER`, `WEBEASY_DB_PASSWORD`, and `WEBEASY_DATA_DIR`
 settings as the API (as applicable). It requires PHP CLI with the matching PDO
-driver, plus AWS CLI v2 on `PATH` with `s3api put-object --if-none-match` support.
-Use the AWS CLI credential chain, preferably a short-lived workload role.
+driver, SimpleXML, and the bundled AWS SDK for PHP. Use the SDK credential
+chain, preferably a short-lived workload role.
 
 ```sh
 WEBEASY_S3_BUCKET=your-private-backup-bucket \
@@ -199,7 +248,7 @@ size the PHP memory limit and local temporary storage accordingly.
 
 To check or restore a backup, download it to a private directory and target an
 initialized test database first. `restore-site` replaces the configured site's
-content in one transaction and does not publish files to the web host. Add
+content in one transaction; public requests immediately use the restored content. Add
 `--accounts` to replace all existing accounts with the backed-up accounts in
 the same transaction and revoke existing sessions and pending invitations.
 Account restores skip deletions recorded in the target database or the backup.
@@ -273,12 +322,13 @@ apps/ios/       SwiftUI app, generated with XcodeGen (iOS 17+)
 apps/android/   Kotlin / Jetpack Compose app (Android 8+)
 website/        Independently built website HTML, CSS, JavaScript, and media
 scripts/        Packaging and integration tests
-shared/         SQLite schema and shared C/Mustach renderer
+api/            Shared PHP API, renderer, and publication
+shared/         SQLite schema and C reference renderer for the catalog build
 ```
 
 The native tooling follows `../blakken-project`, without its backend dependencies
 or restaurant-specific apps. The website uses Rsbuild and reuses
-the reference project's Every Layout CSS primitives. There is no backend.
+the reference project's Every Layout CSS primitives.
 
 ## Website build and preview
 
@@ -321,12 +371,13 @@ images, video players, callouts), not a generic layout builder. Every Layout
 primitives are internal CSS implementation details: no stack/grid/cluster
 components or CSS controls are exposed in the editor.
 
-The engine is Mustach 1.2.10 (0BSD) with cJSON 1.7.19 (MIT), Lexbor 2.5.0
+The C reference engine is Mustach 1.2.10 (0BSD) with cJSON 1.7.19 (MIT), Lexbor 2.5.0
 (Apache-2.0 HTML5/URL parsing) and utf8proc 2.10.0 (MIT/Unicode normalization), vendored under
 `shared/renderer/vendor/` with their original notices. Builds also package
-`renderer-licenses.txt` into both apps. The same C implementation runs through
-JNI on Android, directly from Swift on iOS, and as WebAssembly in the browser and
-Node build. There is no filesystem lookup or executable template code.
+`renderer-licenses.txt` with the website assets. The Node catalog build runs the
+reference engine as WebAssembly. Live previews, export and publication use PHP,
+with MensBeam's HTML5 parser and Rowbot's WHATWG URL parser. Neither engine
+loads template files at render time or evaluates executable template code.
 The pinned dependency sources and platform choices are recorded in
 `shared/renderer/html-dependencies.json`. HTML parsing is limited to 2 MiB per
 field, 100,000 tokens/nodes and depth 128; invalid UTF-8 or resource failures
@@ -375,10 +426,10 @@ The generated `catalog.json` includes HTML source, example data, and preview pat
 for both native clients and future editing/generation code. All previews use the
 same bundled CSS/JS and media, with no CDN dependencies.
 
-Native save, preview, export and publishing send project JSON directly to shared
-C on a worker thread. C validates and normalizes the project, sanitizes rich HTML,
-prepares routes/navigation/template contexts, renders HTML and collects media
-references. No JavaScript or WebView participates in that generation path.
+Native save, preview and export send project JSON to the shared PHP API. The
+server validates and normalizes the project, sanitizes rich HTML, prepares routes
+and template contexts, renders HTML and collects media references. Publication
+runs the same pipeline for validation before committing the edited project.
 The helper WebView remains for utilities such as change comparisons and
 invitation QR generation on Android; rich editing and website display also
 still use WebViews.
@@ -386,23 +437,17 @@ still use WebViews.
 The commented implementation is split by responsibility:
 
 ```text
-NativeRenderer.generate()
-  -> webeasy_normalize() [save] / webeasy_compile() [preview/export/publish]
-     -> site.c: normalize() -> prepare()
-        -> html.c: HTML sanitization, link/media rules, Unicode heading IDs
-        -> renderer.c: expand() -> render() -> Mustach callbacks
-     -> site.c: referenced_media()
-  -> shared-server save and publish / native preview and export
+api/Application.php: renderProject()
+  -> ProjectRenderer.php: validate project, prepare routes and collect media
+     -> RichText.php: HTML sanitization, link/media rules, Unicode heading IDs
+     -> TemplateRenderer.php: expand compositions and render Mustache templates
+  -> Publication.php (publish) or authenticated POST /render (preview/export)
 ```
 
-`webeasy_render()` is the lower-level template API; `webeasy_prepare()` exposes
-the intermediate render request for tests. All public APIs return owned UTF-8
-JSON (including `{error}` on failure), released with `webeasy_free()`. The same
-full pipeline is exported to WASM for the browser generator. The browser editor's
-existing JS model remains as a parity reference and for its editing operations.
-`npm run build:renderer` rebuilds the ignored WebAssembly module after C changes.
-The editor/helper CSP allows WebAssembly compilation without allowing JavaScript
-`eval`; published pages retain their existing stricter CSP.
+`npm run build:renderer` rebuilds the ignored build-time WebAssembly module after
+C changes. To compare the implementations, build the test reference with
+`node scripts/build-php-renderer.mjs`, then run
+`python3 -m unittest discover -s scripts -p 'test_php*.py'`.
 
 ## iOS
 
@@ -420,16 +465,14 @@ Choose your development team for device signing. A pre-build phase rebuilds and
 packages the website, so CSS/JS and catalog edits are included in the next app build.
 Packaging before XcodeGen is required so the resource directory exists.
 Xcode must be able to find `node`, `npm`, and Emscripten 4.0.20 (`emcc`) in its
-build environment for the bundled browser assets. The app itself compiles the
-shared C renderer directly through its Swift bridging header.
+build environment to generate the catalog and static examples. No C renderer is
+compiled into the app.
 Website resources are a folder reference, preserving relative media and page paths.
 
 ## Android
 
-Requires JDK 17+, Android SDK 35, NDK 27.0.12077973, and CMake 3.22.1.
-The wrapper downloads Gradle 8.9; Gradle can install the pinned native tools when
-their Android SDK licenses are accepted. Bundling browser assets also requires
-Emscripten 4.0.20 (`emcc`).
+Requires JDK 17+ and Android SDK 35. The wrapper downloads Gradle 8.9.
+Generating the catalog and static examples also requires Emscripten 4.0.20 (`emcc`).
 
 ```sh
 npm ci
@@ -439,9 +482,9 @@ cd apps/android
 
 Set `ANDROID_HOME` or provide `local.properties` with your SDK location.
 The Android `preBuild` task rebuilds and packages the website automatically.
-Project normalization and complete website generation run in the shared C
-library through JNI on a worker, without evaluating JavaScript in the helper
-WebView. A serialized draft snapshot keeps worker execution isolated from edits.
+Project normalization and HTML generation run on the connected PHP server,
+without evaluating JavaScript in the helper WebView. A serialized draft
+snapshot keeps an in-flight preview isolated from edits.
 The APK is generated in `app/build/outputs/apk/debug/`.
 Previews use AndroidX WebKit's local HTTPS asset loader, not unrestricted file URLs.
 
@@ -552,9 +595,10 @@ npx playwright install chromium
 npm run test:editor
 ```
 
-`npm test` covers rendering, sanitization, shared SQL constraints, packaging, and
-the existing hosting/publisher tooling. A hidden local rendering engine shares the
-website generator/sanitizer; it is not editor UI. Android's unit tests cover actual SQLite
+`npm test` covers reference rendering, sanitization, shared SQL constraints,
+packaging, and the hosting/publisher tooling. When the PHP dependencies and
+reference executable are built, it also compares PHP output against C.
+Android's unit tests cover actual SQLite
 seeding, reopening, rollback, media storage, and export. iOS compilation and
 actual phone-picker testing require macOS/devices and have not been run on Linux.
 
@@ -692,7 +736,9 @@ The **Build sideload apps** workflow produces a development APK and an unsigned
 device IPA for SideStore/AltStore signing. Android's debug signing key on ephemeral
 CI runners is not stable: for public Android updates, supply a release APK signed
 with your persistent key. Pass its actual versionName/versionCode to the publisher.
-The SideStore IPA prefills the public demo API URL if no server has been saved.
+New SideStore builds prefill the demo API at `https://webeasy.cavabonga.no/api/`
+if no server has been saved. On an existing installation, replace the retired
+`api-webeasy.cavabonga.no` address on the sign-in screen.
 It does not include demo credentials, and ordinary iOS builds do not get this default.
 The publisher derives iOS version/build metadata from the IPA and checks its bundle
 identifier. This is webhost sideload distribution, not Apple App Store/Google Play

@@ -1,5 +1,9 @@
 import { test, expect } from "@playwright/test";
 import { readFile } from "node:fs/promises";
+import { compileRequest, normalizeRequest, prepareRequest } from "../src/c-renderer.js";
+import { loadTemplateSources, templatePreview, templateSources } from "../src/template-sources.js";
+import { normalizePublishingSettings } from "../src/publishing-settings.js";
+import { readConnectionQR } from "../src/connection.mjs";
 
 const project = JSON.parse(await readFile(new URL("../src/content.json", import.meta.url), "utf8"));
 const photo = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=", "base64");
@@ -9,14 +13,19 @@ const starterMetadata = JSON.parse(await readFile(new URL("../../shared/starter-
 
 async function openEditor(page) {
   const catalog = JSON.parse(await readFile(new URL("../dist/catalog.json", import.meta.url), "utf8"));
+  await page.exposeFunction("__renderProject", (project) => compileRequest({ project, catalog }));
   await page.addInitScript(({ project, catalog, photoSize, videoSize }) => {
     window.__savedProject = project;
     window.WebeasyNative = {
-      request(serialized) {
+      async request(serialized) {
         const { id, method, payload } = JSON.parse(serialized);
         let result = null;
         if (method === "load") result = { project: window.__savedProject, catalog };
         if (method === "save") window.__savedProject = payload.project;
+        if (method === "render") {
+          try { result = await window.__renderProject(payload.project); }
+          catch (error) { window.WebeasyBridge.receive({ id, error: error.message }); return; }
+        }
         if (method === "pickMedia") result = payload.kind === "image"
           ? { id: "imported-image", filename: "native-test.png", mimeType: "image/png", originalName: "Phone photo.png", size: photoSize }
           : { id: "imported-video", filename: "native-test.mp4", mimeType: "video/mp4", originalName: "Phone clip.mp4", size: videoSize };
@@ -30,6 +39,59 @@ async function openEditor(page) {
   await page.goto("/editor.html");
   await expect(page.getByRole("status")).toHaveText("Ready.");
 }
+
+test("standalone preview uses a signed-in server and isolates rendered content", async ({ page }) => {
+  const token = "b".repeat(64);
+  const renders = [];
+  let signedOut = false;
+  await page.route("**/api/session", async (route) => {
+    const request = route.request();
+    if (request.method() === "DELETE") {
+      signedOut = request.headers().authorization === `Bearer ${token}`;
+      await route.fulfill({ json: {} });
+      return;
+    }
+    expect(request.postDataJSON()).toEqual({ username: "test-editor", password: "test-password" });
+    await route.fulfill({ json: { token } });
+  });
+  await page.route("**/api/render", async (route) => {
+    expect(route.request().headers().authorization).toBe(`Bearer ${token}`);
+    renders.push(route.request().postDataJSON());
+    await route.fulfill({ json: { project, files: [
+      { path: "about/index.html", html: '<main><h1>Rendered on the server</h1><a href="/news/">News</a></main><script src="/preview-only.js"></script>' },
+      { path: "news/index.html", html: "<h1>Rendered news</h1>" },
+    ] } });
+  });
+  await page.goto("/editor.html");
+  await expect(page.getByRole("status")).toHaveText("Ready.");
+  await page.getByRole("button", { name: "Preview", exact: true }).click();
+  await expect(page.getByRole("status")).toContainText("Sign in to a Webeasy server");
+  expect(renders).toHaveLength(0);
+  await page.getByLabel("Username", { exact: true }).fill("test-editor");
+  await page.getByLabel("Password", { exact: true }).fill("test-password");
+  await page.getByRole("button", { name: "Sign in for previews" }).click();
+  await expect(page.getByRole("status")).toContainText("Signed in for previews");
+  await page.getByLabel("Title", { exact: true }).fill("Unsaved browser draft");
+  await page.getByRole("button", { name: "Preview", exact: true }).click();
+  await expect(page.locator("#preview iframe")).toHaveAttribute("sandbox", "");
+  const preview = page.frameLocator("#preview iframe");
+  await expect(preview.getByRole("heading")).toHaveText("Rendered on the server");
+  await expect(preview.locator("html")).toHaveCSS("font-size", "20px");
+  await expect(preview.locator("script")).toHaveCount(0);
+  await expect(preview.getByRole("link")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Rendered on the server" })).toHaveCount(0);
+  expect(renders[0].compile).toBe(true);
+  expect(renders[0].project.pages[0].title).toBe("Unsaved browser draft");
+  await page.getByLabel("Preview page").selectOption("news/index.html");
+  await expect(preview.getByRole("heading")).toHaveText("Rendered news");
+  expect(renders).toHaveLength(1);
+  await page.getByRole("button", { name: "Sign out", exact: true }).click();
+  await expect(page.getByRole("status")).toHaveText("Signed out.");
+  await expect(page.locator("#preview iframe")).toHaveCount(0);
+  await expect(page.getByLabel("Title", { exact: true })).toHaveValue("Unsaved browser draft");
+  expect(signedOut).toBe(true);
+  expect(await page.evaluate(() => [localStorage.length, sessionStorage.length])).toEqual([0, 0]);
+});
 
 test("reading-page asides use spare width without widening prose", async ({ page }) => {
   await page.goto("/examples/reading-page.html");
@@ -101,17 +163,8 @@ test("landing cover has the menu above its jumbotron and an edge-to-edge square 
     return route.fulfill({ contentType: media.mimeType,
       body: await readFile(new URL(`../../shared/starter-site/media/${filename}`, import.meta.url)) });
   });
-  await page.goto("/generator.html");
-  await page.waitForFunction(() => typeof window.WebeasyGenerator?.compile === "function");
-  const compiled = await page.evaluate(({ starter, catalog, sources }) => {
-    const defaults = JSON.parse(window.WebeasyGenerator.templates(JSON.stringify(catalog))).sources;
-    const loaded = JSON.parse(window.WebeasyGenerator.loadTemplates(JSON.stringify({
-      project: starter, catalog, sources: { ...defaults, ...sources },
-    })));
-    if (loaded.error) return loaded;
-    return JSON.parse(window.WebeasyGenerator.compile(JSON.stringify({ project: starter, catalog: loaded.catalog })));
-  }, { starter, catalog, sources });
-  expect(compiled.error).toBeUndefined();
+  const customized = loadTemplateSources(catalog, { ...templateSources(catalog), ...sources });
+  const compiled = compileRequest({ project: starter, catalog: customized });
   await page.route("**/layout-check.html", route => route.fulfill({
     contentType: "text/html", body: compiled.files.find(file => file.path === "index.html").html,
   }));
@@ -1133,51 +1186,31 @@ test("SE-sized keyboard viewport keeps media actions reachable after scrolling l
   await expect(field.locator("figure img")).toHaveAttribute("src", "media/native-test.png");
 });
 
-test("native generator loads templates and exports their literal source only explicitly", async ({ page }) => {
+test("reference renderer loads templates and exports their literal source only explicitly", async ({ page }) => {
   const [catalog, project] = await Promise.all([
     page.request.get("/catalog.json").then((response) => response.json()),
     page.request.get("/content.json").then((response) => response.json()),
   ]);
-  await page.goto("/generator.html");
-  const result = await page.evaluate(({ catalog, project }) => {
-    const sources = JSON.parse(window.WebeasyGenerator.templates(JSON.stringify(catalog))).sources;
-    sources["webeasy_templates/templates/master.html"] = sources["webeasy_templates/templates/master.html"]
-      .replace("<body>", '<body data-remote-master="yes">');
-    const loaded = JSON.parse(window.WebeasyGenerator.loadTemplates(JSON.stringify({ catalog, sources, project })));
-    const compiled = JSON.parse(window.WebeasyGenerator.compile(JSON.stringify({ project, catalog: loaded.catalog })));
-    const preview = JSON.parse(window.WebeasyGenerator.previewTemplate(JSON.stringify({ catalog: loaded.catalog, id: "master" })));
-    delete sources["webeasy_templates/templates/page.html"];
-    const rejected = JSON.parse(window.WebeasyGenerator.loadTemplates(JSON.stringify({ catalog, sources, project })));
-    return {
-      error: loaded.error ?? null,
-      home: compiled.files.find((file) => file.path === "index.html").html,
-      source: JSON.parse(window.WebeasyGenerator.templates(JSON.stringify(loaded.catalog))).sources["webeasy_templates/templates/master.html"],
-      automaticSources: compiled.files.some((file) => file.path.startsWith("webeasy_templates/")),
-      preview: preview.files[0].html,
-      rejected: rejected.error,
-      original: catalog.templates.find((entry) => entry.id === "master").source,
-    };
-  }, { catalog, project });
-  expect(result.error).toBeNull();
-  expect(result.home).toContain('data-remote-master="yes"');
-  expect(result.source).toContain("{{{navigation}}}");
-  expect(result.automaticSources).toBe(false);
-  expect(result.preview).toContain('data-remote-master="yes"');
-  expect(result.rejected).toBeTruthy();
-  expect(result.original).not.toContain("data-remote-master");
+  const sources = templateSources(catalog);
+  const master = "webeasy_templates/templates/master.html";
+  sources[master] = sources[master].replace("<body>", '<body data-remote-master="yes">');
+  const loaded = loadTemplateSources(catalog, sources);
+  const compiled = compileRequest({ project, catalog: loaded });
+  expect(compiled.files.find((file) => file.path === "index.html").html).toContain('data-remote-master="yes"');
+  expect(templateSources(loaded)[master]).toContain("{{{navigation}}}");
+  expect(compiled.files.some((file) => file.path.startsWith("webeasy_templates/"))).toBe(false);
+  expect(templatePreview(loaded, "master")).toContain('data-remote-master="yes"');
+  delete sources["webeasy_templates/templates/page.html"];
+  expect(() => loadTemplateSources(catalog, sources)).toThrow();
+  expect(catalog.templates.find((entry) => entry.id === "master").source).not.toContain("data-remote-master");
 });
 
-test("native generation engine normalizes content and renders portable website files", async ({ page }) => {
-  await page.goto("/generator.html");
+test("reference renderer normalizes content and renders portable website files", async () => {
   const catalog = JSON.parse(await readFile(new URL("../dist/catalog.json", import.meta.url), "utf8"));
-  const result = await page.evaluate(({ project, catalog }) =>
-    JSON.parse(window.WebeasyGenerator.compile(JSON.stringify({ project, catalog }))), { project, catalog });
-  expect(result.error).toBeUndefined();
+  const result = compileRequest({ project, catalog });
   expect(result.files.some((file) => file.path === "about/team/index.html")).toBe(true);
   expect(result.files.find((file) => file.path === "news/index.html").html.match(/<article\b/g)).toHaveLength(3);
-  const prepared = await page.evaluate(({ project, catalog }) =>
-    JSON.parse(window.WebeasyGenerator.prepare(JSON.stringify({ project, catalog }))), { project, catalog });
-  expect(prepared.error).toBeUndefined();
+  const prepared = prepareRequest({ project, catalog });
   expect(prepared.project).toEqual(result.project);
   expect(prepared.referencedMedia).toEqual(result.referencedMedia);
   expect(prepared.renderRequest.documents.map((document) => document.path))
@@ -1185,14 +1218,12 @@ test("native generation engine normalizes content and renders portable website f
   expect(prepared.files).toEqual([]);
   expect(prepared.renderRequest.partials["site-header"]).toContain("{{#menu}}");
   expect(prepared.renderRequest.documents[0].values.page.sections[0].heading).toBeTruthy();
-  const invalid = await page.evaluate(() => JSON.parse(window.WebeasyGenerator.normalize(JSON.stringify({
+  expect(() => normalizeRequest({
     version: 1, pages: [{ id: "invalid", title: "Bad slug", slug: "../escape", date: "2026-01-01" }], news: [], media: [],
-  }))));
-  expect(invalid.error).toBeTruthy();
+  })).toThrow();
 });
 
 test("published rich content keeps inline formatting on one line and spaces paragraphs and media", async ({ page }) => {
-  await page.goto("/generator.html");
   const catalog = await page.request.get("/catalog.json").then((response) => response.json());
   const content = [
     "It&nbsp;<strong>works</strong>!<p></p>",
@@ -1201,19 +1232,19 @@ test("published rich content keeps inline formatting on one line and spaces para
       '<figure class="stack"><video src="media/native-test.mp4" controls></video><figcaption>Video caption</figcaption></figure>' +
       "<p>Last paragraph.</p>",
   ];
-  const documents = await page.evaluate(({ project, catalog, content, photoSize, videoSize }) => content.map((html) => {
+  const documents = content.map((html) => {
     const sample = {
       ...project, homePageId: "inline-layout", news: [],
       pages: [{ ...project.pages[0], id: "inline-layout", title: "Inline layout", menuTitle: "Inline layout",
         slug: "inline-layout", templateId: "page", coverMediaId: "", coverAlt: "",
         content: html, children: [], sections: [], asides: [] }],
       media: [
-        { id: "inline-image", filename: "native-test.png", mimeType: "image/png", originalName: "Test image.png", size: photoSize },
-        { id: "inline-video", filename: "native-test.mp4", mimeType: "video/mp4", originalName: "Test video.mp4", size: videoSize },
+        { id: "inline-image", filename: "native-test.png", mimeType: "image/png", originalName: "Test image.png", size: photo.length },
+        { id: "inline-video", filename: "native-test.mp4", mimeType: "video/mp4", originalName: "Test video.mp4", size: clip.length },
       ],
     };
-    return JSON.parse(window.WebeasyGenerator.compile(JSON.stringify({ project: sample, catalog })));
-  }), { project, catalog, content, photoSize: photo.length, videoSize: clip.length });
+    return compileRequest({ project: sample, catalog });
+  });
   for (const document of documents) expect(document.error).toBeUndefined();
   for (let index = 0; index < documents.length; index++) {
     const html = documents[index].files.find((file) => file.path === "index.html").html;
@@ -1246,48 +1277,27 @@ test("published rich content keeps inline formatting on one line and spaces para
   await expect(rich.locator("figure video")).toBeVisible();
 });
 
-test("native generator previews reusable partials using loaded sources", async ({ page }) => {
+test("reference renderer previews reusable partials using loaded sources", async ({ page }) => {
   const catalog = await page.request.get("/catalog.json").then((response) => response.json());
-  await page.goto("/generator.html");
-  const result = await page.evaluate(({ catalog, project }) => {
-    const sources = JSON.parse(window.WebeasyGenerator.templates(JSON.stringify(catalog))).sources;
-    sources["webeasy_templates/components/site-header.html"] =
-      sources["webeasy_templates/components/site-header.html"].replace("<header ", '<header data-partial-preview="loaded" ');
-    const loaded = JSON.parse(window.WebeasyGenerator.loadTemplates(JSON.stringify({ catalog, sources, project })));
-    return ["site-header", "section-content", "site-footer"].map((id) =>
-      JSON.parse(window.WebeasyGenerator.previewTemplate(JSON.stringify({ catalog: loaded.catalog, id }))));
-  }, { catalog, project });
-  for (const preview of result) {
-    expect(preview.error).toBeUndefined();
-    expect(preview.files).toHaveLength(1);
-    expect(preview.files[0].path).toBe("index.html");
-    expect(preview.files[0].html).not.toContain("{{");
-  }
-  expect(result[0].files[0].html).toContain('data-partial-preview="loaded"');
-  expect(result[1].files[0].html).toContain('<h2 id="a-section">A section</h2>');
+  const sources = templateSources(catalog);
+  const header = "webeasy_templates/components/site-header.html";
+  sources[header] = sources[header].replace("<header ", '<header data-partial-preview="loaded" ');
+  const loaded = loadTemplateSources(catalog, sources);
+  const result = ["site-header", "section-content", "site-footer"].map((id) => templatePreview(loaded, id));
+  for (const html of result) expect(html).not.toContain("{{");
+  expect(result[0]).toContain('data-partial-preview="loaded"');
+  expect(result[1]).toContain('<h2 id="a-section">A section</h2>');
 });
 
-test("native publishing settings validate independently and compiled links use the public prefix", async ({ page }) => {
-  await page.goto("/generator.html");
+test("publishing settings validate independently and compiled links use the public prefix", async () => {
   const catalog = JSON.parse(await readFile(new URL("../dist/catalog.json", import.meta.url), "utf8"));
-  const result = await page.evaluate(({ project, catalog }) => {
-    const settings = JSON.parse(window.WebeasyGenerator.readPublishingSettings(JSON.stringify({
-      publicPathPrefix: "/host/site", uploadSubfolder: "site/",
-    })));
-    const compiled = JSON.parse(window.WebeasyGenerator.compile(JSON.stringify({
-      project, catalog, publicPathPrefix: settings.settings.publicPathPrefix,
-    })));
-    const invalid = JSON.parse(window.WebeasyGenerator.readPublishingSettings(JSON.stringify({
-      publicPathPrefix: "/host/", uploadSubfolder: "../outside",
-    })));
-    return { settings, compiled, invalid };
-  }, { project, catalog });
-  expect(result.settings.settings).toEqual({ publicPathPrefix: "/host/site/", uploadSubfolder: "site" });
-  expect(result.compiled.error).toBeUndefined();
-  expect(result.compiled.files.find((file) => file.path === "index.html").html).toContain('class="site-logo" href="/host/site/"');
-  expect(result.compiled.project.publicPathPrefix).toBeUndefined();
-  expect(result.compiled.project.uploadSubfolder).toBeUndefined();
-  expect(result.invalid.error).toContain("relative upload");
+  const settings = normalizePublishingSettings({ publicPathPrefix: "/host/site", uploadSubfolder: "site/" });
+  expect(settings).toEqual({ publicPathPrefix: "/host/site/", uploadSubfolder: "site" });
+  const compiled = compileRequest({ project, catalog, publicPathPrefix: settings.publicPathPrefix });
+  expect(compiled.files.find((file) => file.path === "index.html").html).toContain('class="site-logo" href="/host/site/"');
+  expect(compiled.project.publicPathPrefix).toBeUndefined();
+  expect(compiled.project.uploadSubfolder).toBeUndefined();
+  expect(() => normalizePublishingSettings({ publicPathPrefix: "/host/", uploadSubfolder: "../outside" })).toThrow(/relative upload/);
 });
 
 test("the Rsbuild example logo opens the example homepage rather than the catalog", async ({ page }) => {
@@ -1298,21 +1308,15 @@ test("the Rsbuild example logo opens the example homepage rather than the catalo
   await expect(page.locator("h1")).toHaveText(project.pages[0].title);
 });
 
-test("hosting QR import validates the envelope and preserves credentials without putting them in content", async ({ page }) => {
-  await page.goto("/generator.html");
-  const result = await page.evaluate(() => {
-    const connection = { protocol: "sftp", host: "example.test", port: 22, username: "editor", password: " test password ", directory: "/site" };
-    const read = (payload) => JSON.parse(window.WebeasyGenerator.readConnection(JSON.stringify(payload)));
-    return {
-      valid: read({ kind: "webeasy-publish", version: 1, connection }),
-      future: read({ kind: "webeasy-publish", version: 2, connection }),
-      wrong: read({ kind: "other", version: 1, connection }),
-      unsafe: read({ kind: "webeasy-publish", version: 1, connection: { ...connection, directory: "/../secret" } }),
-    };
-  });
-  expect(result.valid.connection.password).toBe(" test password ");
-  expect(result.valid.project).toBeUndefined();
-  for (const key of ["future", "wrong", "unsafe"]) expect(result[key].error).toBeTruthy();
+test("hosting QR import validates the envelope and preserves credentials without putting them in content", () => {
+  const connection = { protocol: "sftp", host: "example.test", port: 22, username: "editor", password: " test password ", directory: "/site" };
+  const payload = { kind: "webeasy-publish", version: 1, connection };
+  const read = (value) => readConnectionQR(JSON.stringify(value));
+  expect(read(payload).password).toBe(" test password ");
+  expect(read(payload).project).toBeUndefined();
+  expect(() => read({ ...payload, version: 2 })).toThrow();
+  expect(() => read({ ...payload, kind: "other" })).toThrow();
+  expect(() => read({ ...payload, connection: { ...connection, directory: "/../secret" } })).toThrow();
 });
 
 test("Rsbuild page layouts are selectable, saved and used by previews", async ({ page }) => {

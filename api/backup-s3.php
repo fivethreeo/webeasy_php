@@ -35,17 +35,33 @@ try {
     $stream = tmpfile();
     if (!$stream) throw new RuntimeException('Cannot stage the backup.');
     try {
-        if (fwrite($stream, $bytes) !== strlen($bytes) || !fflush($stream)) throw new RuntimeException('Cannot stage the complete backup.');
-        $file = stream_get_meta_data($stream)['uri'];
+        if (fwrite($stream, $bytes) !== strlen($bytes) || !rewind($stream)) {
+            throw new RuntimeException('Cannot stage the complete backup.');
+        }
+        unset($bytes);
         $key = $prefix . '/' . gmdate('Y/m/d/His') . "-r$revision-" . bin2hex(random_bytes(6)) . '.json';
-        $command = ['aws', '--no-cli-pager', '--no-cli-auto-prompt', 's3api', 'put-object', '--bucket', $bucket,
-            '--key', $key, '--body', $file, '--content-type', 'application/json',
-            '--server-side-encryption', 'AES256', '--checksum-algorithm', 'SHA256', '--if-none-match', '*'];
-        if ($owner !== '') array_push($command, '--expected-bucket-owner', $owner);
-        putenv('AWS_IGNORE_CONFIGURED_ENDPOINT_URLS=true');
-        $process = proc_open($command, [0 => ['file', '/dev/null', 'r'], 1 => ['file', '/dev/null', 'w'], 2 => STDERR], $pipes);
-        if (!is_resource($process) || proc_close($process) !== 0) {
-            throw new RuntimeException('S3 upload failed. Check the AWS CLI error above.');
+        require_once __DIR__ . '/vendor/autoload.php';
+        $options = [
+            'Bucket' => $bucket, 'Key' => $key, 'Body' => $stream, 'ContentType' => 'application/json',
+            'ServerSideEncryption' => 'AES256', 'ChecksumAlgorithm' => 'SHA256', 'IfNoneMatch' => '*',
+        ];
+        if ($owner !== '') $options['ExpectedBucketOwner'] = $owner;
+        try {
+            $config = [
+                'version' => 'latest',
+                'ignore_configured_endpoint_urls' => true,
+                'scheme' => 'https',
+            ];
+            $region = getenv('AWS_REGION') ?: getenv('AWS_DEFAULT_REGION');
+            if ($region) $config['region'] = $region;
+            $s3 = new Aws\S3\S3Client($config);
+            $s3->putObject($options);
+        } catch (Aws\Exception\AwsException $error) {
+            $code = $error->getAwsErrorCode();
+            $detail = is_string($code) && preg_match('/\A[A-Za-z0-9]{1,80}\z/', $code) ? " ($code)" : '';
+            throw new RuntimeException("S3 upload failed$detail. Check AWS credentials, region, and bucket permissions.");
+        } catch (Throwable) {
+            throw new RuntimeException('Cannot complete the S3 upload. Check the PHP SDK, AWS credentials, and region.');
         }
         echo "Uploaded s3://$bucket/$key\n";
     } finally { fclose($stream); }

@@ -7,7 +7,6 @@ final class SharedApi: @unchecked Sendable {
     private var revision: String?
     private(set) var role = ""
     var address: String { base.absoluteString }
-    var contactPage: URL { base.appendingPathComponent("contact") }
 
     init(_ server: String) throws {
         let value = server.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -41,13 +40,12 @@ final class SharedApi: @unchecked Sendable {
         token = nil; revision = nil
     }
 
-    func contactLinks() throws -> (email: URL?, privacy: URL?) {
+    func supportEmail() throws -> URL? {
         let result = try json("contact.json")
         var mail = URLComponents()
         mail.scheme = "mailto"
         mail.path = result["email"] as? String ?? ""
-        let privacy = (result["privacy"] as? String).flatMap { URL(string: $0) }
-        return (mail.path.isEmpty ? nil : mail.url, privacy?.scheme == "https" && privacy?.host != nil ? privacy : nil)
+        return mail.path.isEmpty ? nil : mail.url
     }
 
     func invite(_ username: String, role: String) throws -> String {

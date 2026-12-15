@@ -68,16 +68,8 @@ try {
         $store = new Store();
         $revision = $store->revision();
         if ($revision < 1) throw new RuntimeException('Initialize the site before importing customization.');
-        $catalog = catalog($store, $templates);
-        $expected = [];
-        foreach (['templates', 'components'] as $group) {
-            foreach ($catalog->{$group} as $entry) $expected["webeasy_templates/$group/{$entry->id}.html"] = true;
-        }
-        foreach ($templates as $path => $source) {
-            if (!isset($expected[$path]) || trim($source) === '') throw new RuntimeException('Unknown or empty template.');
-        }
-        renderProject('compile', ['project' => $store->project(), 'catalog' => $catalog]);
         $store->write($revision, function () use ($store, $templates, $assets) {
+            validatePublicSite($store, $store->project(), $templates, $assets);
             $store->setMetadata('templates', jsonEncode($templates));
             $store->setMetadata('assets', jsonEncode($assets));
         });

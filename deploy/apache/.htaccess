@@ -1,0 +1,12 @@
+Options -Indexes -MultiViews -Includes
+
+RewriteEngine On
+
+RewriteRule ^api$ /api/ [R=308,END]
+RewriteRule ^(?:index\.php|webeasy-api\.php|webeasy-published)(?:/|$) - [R=404,END,NC]
+RewriteRule ^store$ /store/ [R=308,END]
+RewriteRule ^store/$ store/index.html [END]
+RewriteRule ^store/(?:index\.html|source\.json|android\.json|icon\.png|store\.css|Webeasy-(?:ios-[0-9.]+-[0-9]+\.ipa|android-[0-9.]+-[0-9]+\.apk))$ - [END]
+RewriteRule ^store/ - [R=404,END]
+RewriteRule ^api/ - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+RewriteRule ^ index.php [END]

@@ -35,6 +35,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -583,12 +585,13 @@ class MainActivity : ComponentActivity() {
             TextButton(onClick = { joining = !joining; invitationLink = ""; password = ""; status = "" }, enabled = !busy) {
                 Text(ui(if (joining) "Back to sign in" else "Accept an invitation"))
             }
+            PrivacyPolicyButton()
             val contact = runCatching { SharedApi(if (joining) inviteServer.orEmpty() else server) }.getOrNull()
             if (contact != null) {
                 var showContact by remember(contact.address) { mutableStateOf(false) }
-                TextButton(onClick = { showContact = true }) { Text(ui("Support and privacy")) }
+                TextButton(onClick = { showContact = true }) { Text(ui("Support")) }
                 if (showContact) AlertDialog(onDismissRequest = { showContact = false },
-                    title = { Text(ui("Support and privacy")) },
+                    title = { Text(ui("Support")) },
                     text = { Column { ContactLinks(contact.address) } },
                     confirmButton = { TextButton(onClick = { showContact = false }) { Text(ui("Done")) } })
             }
@@ -691,13 +694,38 @@ class MainActivity : ComponentActivity() {
         links?.optString("email")?.takeIf { it.isNotBlank() }?.let { email ->
             TextButton(onClick = { open(Uri.fromParts("mailto", email, null).toString()) }) { Text(ui("Email support")) }
         }
-        links?.optString("privacy")?.takeIf { value ->
-            val url = Uri.parse(value)
-            url.scheme == "https" && !url.host.isNullOrBlank()
-        }?.let { url ->
-            TextButton(onClick = { open(url) }) { Text(ui("Privacy policy")) }
-        }
-        TextButton(onClick = { open(api.contactPage) }) { Text(ui("Open contact page")) }
+    }
+
+    @Composable
+    private fun PrivacyPolicyButton() {
+        var showingPolicy by remember { mutableStateOf(false) }
+        TextButton(onClick = { showingPolicy = true }) { Text(ui("Privacy policy")) }
+        if (showingPolicy) AlertDialog(
+            onDismissRequest = { showingPolicy = false },
+            title = { Text(ui("Privacy policy")) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    for ((title, body) in listOf(
+                        "Account and site data" to "Webeasy sends your sign-in details, edits, and uploaded media to the Webeasy server you choose. Your server manages your account and access to the shared site.",
+                        "Device access" to "The app remembers your server address and editor preferences on your device. It uses the camera or selected photos only when you choose to scan an invitation or add media.",
+                        "Publishing and backups" to "Saving publishes your site content and referenced media to the website. Your site operator manages server logs and backups. Contact them about how long they keep that data.",
+                        "Delete your account" to "To delete your account, sign in and choose Delete account in Settings. This revokes your sessions but does not remove shared website content. Contact your site operator for other privacy requests."
+                    )) {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(ui(title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+                            Text(ui(body), style = MaterialTheme.typography.bodyLarge)
+                        }
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(ui("App privacy contact"), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+                        SelectionContainer {
+                            Text("privacy@cavabonga.no", style = MaterialTheme.typography.bodyLarge)
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showingPolicy = false }) { Text(ui("Done")) } }
+        )
     }
 
     @Composable
@@ -836,6 +864,7 @@ class MainActivity : ComponentActivity() {
                 } },
                 dismissButton = { TextButton(onClick = { confirmDeleteAccount = false }) { Text(ui("Cancel")) } })
             Text(ui("Support and privacy"), style = MaterialTheme.typography.titleMedium)
+            PrivacyPolicyButton()
             ContactLinks(store.api.address)
             Text(ui("Editor mode"), style = MaterialTheme.typography.titleMedium)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

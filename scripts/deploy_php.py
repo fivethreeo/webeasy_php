@@ -1,18 +1,14 @@
 #!/usr/bin/env python3
-"""Loopback-only deploy tool for the shared PHP site."""
+"""Deploy and configure the shared PHP site."""
 
 import argparse
 from base64 import b64encode
 import hashlib
-import hmac
-from html import escape
-from http.server import BaseHTTPRequestHandler, HTTPServer
 import io
 import json
 import os
 from pathlib import Path
 import re
-import secrets
 import shlex
 import shutil
 import subprocess
@@ -20,14 +16,13 @@ import sys
 import tarfile
 import tempfile
 import time
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import urlsplit
 
 
 ROOT = Path(__file__).resolve().parents[1]
 IAM_PATH = "/webeasy-backup/"
 TAG = "webeasy-deployment"
 POLICY_NAME = "write-backups"
-CSS = ROOT / "website/src/everylayout"
 DEFAULT_PROJECT = "webeasy_php"
 
 
@@ -53,7 +48,7 @@ def load_target(project):
     except FileNotFoundError:
         return None
     except (OSError, ValueError, KeyError, TypeError, DeployError):
-        raise DeployError("Could not read this project's saved SSH target. Save it again in the web UI.") from None
+        raise DeployError("Could not read this project's saved SSH target. Save it again with configure-ssh.") from None
 
 
 def save_target(project, remote):
@@ -77,6 +72,10 @@ def save_settings(path, settings, label):
 
 def database_file(project):
     return target_file(project).with_suffix(".db.json")
+
+
+def imap_file(project):
+    return target_file(project).with_suffix(".imap.json")
 
 
 def database_settings(dsn, user, password):
@@ -160,8 +159,7 @@ def deploy_target(remote, database=None, contact=None):
         else:
             package(archive, database)
         remote.deploy(archive)
-    return (f"Deployed. API HTTPS document root: {remote.path}/current/api/public."
-            f" Static website document root after the first Save: {remote.path}/site/current."
+    return (f"Deployed. Apache front-controller files: {remote.path}/current/deploy/apache/."
             " Backup settings were not changed.")
 
 
@@ -200,12 +198,15 @@ def customization_payload(directory):
 def package(output, database=None, contact=None):
     files = (
         "api/Application.php", "api/Publication.php", "api/Store.php", "api/manage.php", "api/backup-s3.php",
+        "api/ProjectRenderer.php", "api/RichText.php", "api/TemplateRenderer.php", "api/PublicSite.php",
+        "api/composer.json", "api/composer.lock", "api/vendor",
         "api/public/index.php", "shared/storage.sql", "shared/starter-site",
-        "dist/renderer/webeasy", "apps/ios/Resources/Website/catalog.json",
+        "deploy/apache/.htaccess", "deploy/apache/index.php",
+        "apps/ios/Resources/Website/catalog.json",
         *(f"apps/ios/Resources/Website/assets/{name}" for name in ("site.css", "site.js", "logo.svg", "coast.svg")),
     )
-    if not all((ROOT / name).exists() for name in files):
-        raise DeployError("Build the PHP renderer and package the website assets before deploying.")
+    if not (ROOT / "api/vendor/autoload.php").is_file() or not all((ROOT / name).exists() for name in files):
+        raise DeployError("Install the PHP Composer dependencies and package the website assets before deploying.")
     with tarfile.open(fileobj=output, mode="w:gz") as archive:
         for name in files:
             archive.add(ROOT / name, arcname=name)
@@ -240,9 +241,9 @@ class Remote:
         if result.returncode:
             detail = {
                 21: "The server needs PHP CLI with the configured PDO driver, and tar.",
-                22: "The bundled renderer cannot run on the server. Build it for the target architecture and libc.",
+                22: "The renderer requires PHP 8.3 or later with dom, intl, and mbstring.",
                 23: "Database initialization failed. Check PHP's PDO driver and the private runtime.env settings.",
-                24: "The server needs AWS CLI v2 on its SSH PATH.",
+                24: "The server needs PHP CLI with SimpleXML and the bundled AWS SDK. Deploy the current archive before setting up backups.",
                 25: "The SSH account cannot read or install its crontab.",
                 26: "The SSH deployment directory is busy.",
                 27: "Choose an empty directory or one previously installed by this tool.",
@@ -277,7 +278,7 @@ if [ ! -f "$root/.webeasy-install" ]; then
     test ! -L "$root/state" && test ! -L "$root/state/runtime.env" || exit 27
     touch "$root/.webeasy-install"
 fi
-mkdir -p "$root/releases" "$root/state" "$root/site"
+mkdir -p "$root/releases" "$root/state"
 chmod 700 "$root/state"
 command -v php >/dev/null && command -v tar >/dev/null || exit 21
 release=$(mktemp -d "$root/releases/release.XXXXXXXX")
@@ -290,9 +291,9 @@ for name in database contact; do
     fi
 done
 ln -s "$root/state" "$release/var"
-ln -s "$root/site" "$release/site"
 cd "$release"
-printf '{}' | dist/renderer/webeasy normalize >/dev/null 2>&1 || exit 22
+php -r 'exit(PHP_VERSION_ID >= 80300 && extension_loaded("dom") && extension_loaded("intl") && extension_loaded("mbstring")
+    && is_file("api/vendor/autoload.php") ? 0 : 1);' >/dev/null 2>&1 || exit 22
 if [ -f "$root/state/runtime.env" ]; then
     set -a
     . "$root/state/runtime.env"
@@ -307,9 +308,11 @@ mv -Tf "$next" "$root/current"
     def backup_preflight(self, username):
         return self.execute(f"""
 test -f "$root/.webeasy-install" && test -f "$root/current/api/backup-s3.php" || exit 28
-aws --version 2>&1 | grep -q '^aws-cli/2\\.' || exit 24
-aws --no-cli-pager --no-cli-auto-prompt s3api put-object --generate-cli-skeleton input |
-    grep -q '"IfNoneMatch"' || exit 24
+php -r '
+    if (!extension_loaded("simplexml") || !is_file($argv[1])) exit(1);
+    require $argv[1];
+    exit(class_exists("Aws\\\\S3\\\\S3Client") ? 0 : 1);
+' "$root/current/api/vendor/autoload.php" >/dev/null 2>&1 || exit 24
 {READ_CRON}
 file="$root/state/{username}.aws"
 if [ -f "$file" ]; then
@@ -501,213 +504,24 @@ class Backup:
                  "BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true")
 
 
-FIELDS = (
-    ("host", "SSH host or user@host (optional)", "", "text"),
-    ("path", "Absolute install directory (outside the web root)", "", "text"),
-)
-DB_FIELDS = (
-    ("dsn", "SQLite or MySQL/PostgreSQL PDO DSN", "", "text"),
-    ("user", "Database username", "", "text"),
-)
-CONTACT_FIELDS = (
-    ("support-email", "Public support email", "", "email"),
-    ("privacy-url", "Public privacy policy URL (HTTPS)", "", "url"),
-)
-
-
-def page(token, values=None, message="", error=False, *, bucket=None, project=DEFAULT_PROJECT):
-    values = values or {}
-    def inputs(spec):
-        return "".join(
-            f'<label for="{name}">{label}</label>'
-            f'<input id="{name}" name="{name}" type="{kind}" value="{escape(values.get(name, default), quote=True)}">'
-            for name, label, default, kind in spec
-        )
-    fields = inputs(FIELDS)
-    db_fields = inputs(DB_FIELDS)
-    status = f'<p role="{"alert" if error else "status"}">{escape(message)}</p>' if message else ""
-    backup = Backup(bucket, project)
-    profile, region = backup.summary()
-    destination = f"Existing bucket {bucket}" if bucket else "Automatic private Webeasy bucket"
-    return f"""<!doctype html>
-<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Deploy Webeasy PHP</title><link rel="stylesheet" href="/layout.css">
-<main class="center stack">
-<h1>Deploy Webeasy PHP</h1>
-<p><strong>Project:</strong> {escape(project)}</p>
-<p>Deploy with a trusted SSH host, or leave the SSH host blank to download an archive.</p>
-<p>Saving in the app builds the public site on the server. Serve <code>site/current</code> from the install
-directory as a separate static-only website; keep the API document root at <code>current/api/public</code>.</p>
-<section class="stack" aria-labelledby="backup-title">
-<h2 id="backup-title">S3 backups</h2>
-<ul class="stack">
-<li><strong>Mode:</strong> Set up separately after SSH deployment. Requires a local AWS CLI login.</li>
-<li><strong>Local AWS CLI profile:</strong> {escape(profile)}</li>
-<li><strong>Region:</strong> {escape(region)}</li>
-<li><strong>Schedule:</strong> Daily at {backup.hour}:{backup.minute} server time</li>
-<li><strong>Destination:</strong> {escape(destination)}; the exact S3 path is shown after backup setup.</li>
-<li><strong>Automatic prefix:</strong> <code id="backup-prefix">{escape(backup.prefix)}/</code></li>
-</ul>
-<p>S3 storage and requests may incur charges.</p>
-</section>
-{status}
-<form class="stack" method="post" action="/deploy">
-<input type="hidden" name="token" value="{token}">
-<fieldset class="stack"><legend>SSH deployment</legend>{fields}</fieldset>
-<fieldset class="stack"><legend>Database</legend>
-<p>Leave the DSN blank to use saved project settings, or the server defaults if nothing is saved. Enter <code>sqlite</code>
-to select SQLite explicitly, or enter a PDO DSN such as <code>mysql:host=localhost;dbname=webeasy</code>.</p>
-{db_fields}
-<label for="db-password">Database password (leave blank to keep the saved password for the same DSN and username)</label>
-<input id="db-password" name="db-password" type="password" autocomplete="new-password">
-</fieldset>
-<fieldset class="stack"><legend>Support and privacy</legend>
-<p>These details are public. They appear in the app and on the deployed API's <code>/contact</code> page.</p>
-{inputs(CONTACT_FIELDS)}
-<div><button type="submit" formaction="/save-contact">Save contact details</button></div>
-</fieldset>
-<div><button type="submit">Deploy or download</button></div>
-<div><button type="submit" formaction="/save-target">Save SSH target</button></div>
-<div><button type="submit" formaction="/save-database">Save database settings</button></div>
-<div><button type="submit" formaction="/backups/setup">Set up S3 backups</button></div>
-</form>
-</main></html>""".encode()
-
-
-class Configure(BaseHTTPRequestHandler):
-    def log_message(self, *_args):
-        pass
-
-    def send(self, status, body, content_type="text/html; charset=utf-8", filename=None):
-        self.send_response(status)
-        self.send_header("Content-Type", content_type)
-        self.send_header("Content-Length", str(len(body)))
-        self.send_header("Cache-Control", "no-store")
-        self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("Content-Security-Policy",
-                         "default-src 'none'; style-src 'self'; "
-                         "form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
-        if filename:
-            self.send_header("Content-Disposition", f'attachment; filename="{filename}"')
-        self.end_headers()
-        self.wfile.write(body)
-
-    def authorized_host(self):
-        return self.headers.get("Host") == f"127.0.0.1:{self.server.server_port}"
-
-    def render_page(self, *args, **kwargs):
-        return page(self.server.token, *args, bucket=self.server.bucket, project=self.server.project, **kwargs)
-
-    def do_GET(self):
-        if not self.authorized_host():
-            self.send(403, b"Invalid host.")
-        elif self.path == "/":
-            try:
-                remote = load_target(self.server.project)
-                values = {"host": remote.host, "path": remote.path} if remote else {}
-                database = load_database(self.server.project)
-                if database:
-                    values.update(dsn=database["dsn"], user=database["user"])
-                values.update(load_contact(self.server.project) or {})
-                self.send(200, self.render_page(values))
-            except DeployError as error:
-                self.send(200, self.render_page(message=str(error), error=True))
-        elif self.path == "/layout.css":
-            style = b"\n".join((CSS / name).read_bytes() for name in ("base.css", "center.css", "stack.css"))
-            self.send(200, style + b"""
-main { --padding: var(--s0); padding-block: var(--s0); overflow-wrap: anywhere; }
-h1 { font-size: var(--f1); }
-input, button { font: inherit; }
-input:not([type=hidden]) { inline-size: 100%; min-inline-size: 0; margin-block-start: var(--s-4); }
-fieldset { min-inline-size: 0; }
-""", "text/css; charset=utf-8")
-        else:
-            self.send(404, b"Not found.")
-
-    def do_POST(self):
-        if (not self.authorized_host() or self.path not in ("/deploy", "/save-target", "/save-database", "/save-contact", "/backups/setup")
-                or self.headers.get("Origin") != f"http://127.0.0.1:{self.server.server_port}"):
-            self.send(403, b"Invalid request origin.")
-            return
-        try:
-            length = int(self.headers.get("Content-Length", "0"))
-            if not 0 < length <= 8192 or self.headers.get_content_type() != "application/x-www-form-urlencoded":
-                raise ValueError()
-            fields = parse_qs(self.rfile.read(length).decode(), keep_blank_values=True, max_num_fields=12)
-        except ValueError:
-            self.send(400, b"Invalid form.")
-            return
-        token = fields.get("token", [""])[0]
-        if not hmac.compare_digest(token.encode(), self.server.token.encode()):
-            self.send(403, b"Invalid form token.")
-            return
-        form = {name: fields.get(name, [default])[0].strip() for name, _, default, _ in FIELDS + DB_FIELDS + CONTACT_FIELDS}
-        password = fields.get("db-password", [""])[0] or None
-        if form["dsn"]:
-            try:
-                database_settings(form["dsn"], form["user"] or "_", password or "")
-            except DeployError as error:
-                form["dsn"] = ""
-                self.send(400, self.render_page(form, str(error), error=True))
-                return
-        backup_setup = self.path == "/backups/setup"
-        try:
-            remote = Remote(form["host"], form["path"]) if form["host"] else None
-            if backup_setup:
-                if remote is None:
-                    raise DeployError("Enter the SSH host and install directory for backup setup.")
-                result = Backup(self.server.bucket, self.server.project).provision(remote)
-            elif self.path == "/save-target":
-                if remote is None:
-                    raise DeployError("Enter the SSH host and install directory to save this target.")
-                save_target(self.server.project, remote)
-                result = "SSH target saved for this project."
-            elif self.path == "/save-database":
-                if not form["dsn"]:
-                    raise DeployError("Enter sqlite or a PDO DSN before saving.")
-                configure_database(self.server.project, form["dsn"], form["user"], password)
-                result = "Database settings saved for this project. Deploy to apply them."
-            elif self.path == "/save-contact":
-                contact = contact_settings(form["support-email"], form["privacy-url"])
-                save_settings(contact_file(self.server.project), contact, "contact details")
-                result = "Contact details saved for this project. Deploy or download a new archive to apply them."
-            elif remote is None:
-                with tempfile.TemporaryFile() as archive:
-                    contact = load_contact(self.server.project)
-                    if contact is None:
-                        package(archive)
-                    else:
-                        package(archive, contact=contact)
-                    self.send(200, archive.read(), "application/gzip", "webeasy-php.tar.gz")
-                    return
-            else:
-                database = (configure_database(self.server.project, form["dsn"], form["user"], password)
-                            if form["dsn"] else load_database(self.server.project))
-                result = deploy_target(remote, database, load_contact(self.server.project))
-                try:
-                    save_target(self.server.project, remote)
-                except DeployError as error:
-                    self.send(200, self.render_page(form, f"{result} {error}", error=True))
-                    return
-            self.send(200, self.render_page(form, result))
-        except DeployError as error:
-            self.send(400, self.render_page(form, str(error), error=True))
-        except (OSError, ValueError, KeyError, TypeError):
-            result = "Backup setup could not be completed." if backup_setup else "Deployment could not be completed."
-            self.send(500, self.render_page(form, result, error=True))
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", nargs="?", choices=("deploy", "customize", "configure-db"),
-                        help="Deploy, replace customization, or save database settings without starting the UI")
+    parser.add_argument("command", choices=("deploy", "customize", "configure-ssh", "configure-db", "configure-imap",
+                                            "configure-contact", "archive", "setup-backups"))
     parser.add_argument("--directory", type=Path, help="Local directory containing webeasy_templates/ and assets/ for customize")
-    parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--host", help="SSH alias or user@host for configure-ssh")
+    parser.add_argument("--install-dir", help="Absolute server install directory for configure-ssh")
+    parser.add_argument("--output", type=Path, help="Output .tar.gz path for archive")
+    parser.add_argument("--support-email", help="Public support email for configure-contact")
+    parser.add_argument("--privacy-url", help="Public HTTPS privacy policy URL for configure-contact")
     parser.add_argument("--bucket", help="Use an existing private S3 bucket instead of the automatic bucket")
     parser.add_argument("--project", default=DEFAULT_PROJECT, help=f"Project name for the backup prefix (default: {DEFAULT_PROJECT})")
     parser.add_argument("--db-dsn", help="sqlite or a mysql:/pgsql: PDO DSN without credentials")
     parser.add_argument("--db-user", help="Database username")
     parser.add_argument("--db-password-stdin", action="store_true", help="Read the database password from stdin")
+    parser.add_argument("--imap-host", help="IMAP server hostname (TLS on port 993)")
+    parser.add_argument("--imap-user", help="IMAP login username")
+    parser.add_argument("--imap-password-stdin", action="store_true", help="Read the IMAP password from stdin")
     args = parser.parse_args()
     try:
         if args.bucket is not None:
@@ -717,41 +531,70 @@ def main():
         parser.error(str(error))
     if (args.command == "customize") != (args.directory is not None):
         parser.error("Use --directory with customize only.")
+    if args.command == "configure-ssh":
+        if not args.host or not args.install_dir:
+            parser.error("configure-ssh requires --host and --install-dir.")
+    elif args.host is not None or args.install_dir is not None:
+        parser.error("Use --host and --install-dir with configure-ssh only.")
+    if (args.command == "archive") != (args.output is not None):
+        parser.error("Use --output with archive only.")
+    if args.command != "configure-contact" and (args.support_email is not None or args.privacy_url is not None):
+        parser.error("Use --support-email and --privacy-url with configure-contact only.")
+    if args.bucket is not None and args.command != "setup-backups":
+        parser.error("Use --bucket with setup-backups only.")
     if args.db_dsn is None and (args.db_user is not None or args.db_password_stdin or args.command == "configure-db"):
         parser.error("Database configuration requires --db-dsn.")
-    if args.db_dsn is not None:
-        if args.command == "customize":
-            parser.error("Database settings must be applied by a deployment, not customize.")
-        try:
+    if args.db_dsn is not None and args.command not in ("configure-db", "deploy"):
+        parser.error("Use database options with configure-db or deploy only.")
+    if args.command == "configure-imap":
+        if not (args.imap_host and args.imap_user and args.imap_password_stdin):
+            parser.error("configure-imap requires --imap-host, --imap-user, and --imap-password-stdin.")
+    elif args.imap_host is not None or args.imap_user is not None or args.imap_password_stdin:
+        parser.error("Use IMAP options with configure-imap only.")
+    try:
+        if args.command == "configure-imap":
+            host = checked(args.imap_host, r"[A-Za-z0-9][A-Za-z0-9.-]{0,252}", "IMAP hostname")
+            password = sys.stdin.readline().rstrip("\r\n")
+            if not password:
+                raise DeployError("Provide a non-empty IMAP password on stdin.")
+            save_settings(imap_file(args.project), {"host": host, "port": 993,
+                          "user": args.imap_user, "password": password}, "IMAP settings")
+            print(f"IMAP settings saved locally for {args.project}.")
+            return
+        if args.db_dsn is not None:
             password = sys.stdin.readline().rstrip("\r\n") if args.db_password_stdin else None
             configure_database(args.project, args.db_dsn, args.db_user or "", password)
-        except DeployError as error:
-            parser.exit(1, f"{error}\n")
-    if args.command == "configure-db":
-        print(f"Database settings saved for {args.project}. Deploy to apply them.")
-        return
-    if args.command:
-        try:
-            remote = load_target(args.project)
-            if remote is None:
-                raise DeployError(f"No SSH target saved for {args.project}. Save it in the web UI first.")
-            if args.command == "deploy":
-                print(deploy_target(remote, load_database(args.project), load_contact(args.project)))
-            else:
-                remote.update_customization(customization_payload(args.directory))
-                print("Shared template and asset overrides replaced. Live website files were not republished.")
-        except DeployError as error:
-            parser.exit(1, f"{error}\n")
-        return
-    with HTTPServer(("127.0.0.1", args.port), Configure) as server:
-        server.token = secrets.token_urlsafe(32)
-        server.bucket = args.bucket
-        server.project = args.project
-        print(f"Open http://127.0.0.1:{server.server_port}/ to deploy Webeasy PHP.", flush=True)
-        try:
-            server.serve_forever()
-        except KeyboardInterrupt:
-            pass
+        if args.command == "configure-db":
+            print(f"Database settings saved for {args.project}. Deploy to apply them.")
+            return
+        if args.command == "configure-ssh":
+            save_target(args.project, Remote(args.host, args.install_dir))
+            print(f"SSH target saved for {args.project}.")
+            return
+        if args.command == "configure-contact":
+            contact = contact_settings(args.support_email or "", args.privacy_url or "")
+            save_settings(contact_file(args.project), contact, "contact details")
+            print(f"Contact details saved for {args.project}.")
+            return
+        if args.command == "archive":
+            with tempfile.TemporaryFile() as archive:
+                package(archive, contact=load_contact(args.project))
+                with args.output.open("xb") as output:
+                    shutil.copyfileobj(archive, output)
+            print(f"Created {args.output}.")
+            return
+        remote = load_target(args.project)
+        if remote is None:
+            raise DeployError(f"No SSH target saved for {args.project}. Use configure-ssh first.")
+        if args.command == "deploy":
+            print(deploy_target(remote, load_database(args.project), load_contact(args.project)))
+        elif args.command == "setup-backups":
+            print(Backup(args.bucket, args.project).provision(remote))
+        else:
+            remote.update_customization(customization_payload(args.directory))
+            print("Shared template and asset overrides replaced. Public requests use them immediately.")
+    except (DeployError, OSError) as error:
+        parser.exit(1, f"{error}\n")
 
 
 if __name__ == "__main__":

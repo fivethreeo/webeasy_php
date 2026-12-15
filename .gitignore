@@ -22,5 +22,6 @@ __pycache__/
 dev-host/
 /var/
 /api/database.json
+/api/vendor/
 /api/contact.json
 /site/

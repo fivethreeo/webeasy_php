@@ -1,7 +1,8 @@
 import "./editor.css";
 import { createRichTextSanitizer, safeLinkHref, wrapInlineParagraphs } from "./rich-text.js";
-import { newId, normalizeProject, pageRoutes, sortedNews, renderSite, referencedMedia } from "./content-model.js";
+import { newId, newsPath, normalizeProject, pageRoutes, sortedNews } from "./content-model.js";
 import { editorIcon } from "./editor-icons.js";
+import { isolatedPreview, previewFragment, previewRequest, previewServer } from "./editor-preview.js";
 import { setUiLanguage, uiText as t } from "./ui-text.js";
 
 setUiLanguage(navigator.language);
@@ -22,6 +23,7 @@ window.WebeasyBridge = {
 };
 let project, catalog, selected, isPreview = false, dirty = false, selectionRange;
 let revision = 0, saveQueue = Promise.resolve();
+let previewSession, previewRequestId = 0;
 export const request = (method, payload = {}) => {
   if (!native) {
     if (method === "load") return Promise.all([
@@ -29,6 +31,11 @@ export const request = (method, payload = {}) => {
       fetch("catalog.json").then((response) => response.json()),
     ]).then(([project, catalog]) => ({ project, catalog }));
     if (method === "save") return Promise.resolve(null);
+    if (method === "render") {
+      if (!previewSession) return Promise.reject(new Error("Sign in to a Webeasy server to preview."));
+      const { server, token } = previewSession;
+      return previewRequest(server, "render", { token, data: { ...payload, compile: true } });
+    }
     return Promise.reject(new Error("Media import and website export require the mobile app."));
   }
   const id = newId();
@@ -630,7 +637,7 @@ const sectionList = (owner) => collection(owner, "sections", "Sections",
 
 function findSelected() {
   return pageRoutes(project.pages).map((entry) => ({ ...entry, kind: "page" }))
-    .concat(project.news.map((record) => ({ record, route: `/news/${record.date}/${record.slug}/`, kind: "news" })))
+    .concat(project.news.map((record) => ({ record, route: `/${newsPath(project.newsLabel)}/${record.date}/${record.slug}/`, kind: "news" })))
     .find((entry) => entry.record.id === selected);
 }
 function refreshLabels() {
@@ -665,18 +672,65 @@ function renderLists() {
   $("pages").classList.add("record-list"); $("news").classList.add("record-list");
   $("add-subpage").disabled = findSelected()?.kind !== "page";
 }
-function renderEditor() {
+async function renderEditor() {
+  const renderedRequest = ++previewRequestId;
   const form = $("editor-form");
   form.replaceChildren();
   form.hidden = isPreview;
   $("preview").hidden = !isPreview;
   $("preview-toggle").textContent = isPreview ? "Edit" : "Preview";
+  if (!isPreview) $("preview").replaceChildren();
   const entry = findSelected();
   if (isPreview) {
-    const normalized = normalizeProject(project, sanitize, sanitizeShort);
-    const path = entry ? `${entry.route.slice(1)}index.html` : "news/index.html";
-    const html = renderSite(normalized, catalog).find((file) => file.path === path)?.html;
-    $("preview").innerHTML = new DOMParser().parseFromString(html, "text/html").body.innerHTML;
+    const preview = $("preview");
+    const session = previewSession;
+    const newsDirectory = newsPath(project.newsLabel);
+    const path = entry ? `${entry.route.slice(1)}index.html` : `${newsDirectory}/index.html`;
+    preview.replaceChildren();
+    status("Preparing website...");
+    let result;
+    try {
+      result = await request("render", { project });
+      if (!Array.isArray(result?.files) || !result.files.every((file) => typeof file?.path === "string" && typeof file?.html === "string")) {
+        throw new Error("Invalid rendered website.");
+      }
+    } catch (error) {
+      if (renderedRequest !== previewRequestId) return;
+      if (error.status === 401 && session === previewSession) clearPreviewSession();
+      isPreview = false;
+      renderEditor();
+      status(error.message);
+      return;
+    }
+    if (renderedRequest !== previewRequestId) return;
+    const { project: normalized, files } = result;
+    const html = files.find((file) => file.path === path)?.html;
+    if (html === undefined) { status("This page was not rendered."); return; }
+    status("Ready.");
+    if (!native) {
+      const label = element("label", "stack", t("Preview page"));
+      const routes = element("select");
+      const frame = element("iframe");
+      frame.title = t("Website preview");
+      frame.setAttribute("sandbox", "");
+      frame.referrerPolicy = "no-referrer";
+      for (const file of files) {
+        const option = element("option", "", file.path === "index.html" ? t("Home") : file.path);
+        option.value = file.path;
+        routes.append(option);
+      }
+      routes.value = path;
+      const show = () => {
+        const file = files.find((item) => item.path === routes.value);
+        if (file) frame.srcdoc = isolatedPreview(file.html, session.server, window);
+      };
+      routes.addEventListener("change", show);
+      label.append(routes);
+      preview.append(label, frame);
+      show();
+      return;
+    }
+    preview.replaceChildren(previewFragment(html, window));
     // The editor lives at the website root; its preview uses root-relative media/menu paths.
     $("preview").querySelectorAll('a[href]:not([href^="#"])').forEach((link) => link.addEventListener("click", run(() => {
       const href = link.getAttribute("href");
@@ -685,8 +739,8 @@ function renderEditor() {
         selected = normalized.homePageId; renderEditor(); renderLists(); return;
       }
       const target = pageRoutes(project.pages).find((item) => item.route.slice(1) === path)
-        ?? project.news.map((record) => ({ record, route: `news/${record.date}/${record.slug}/` })).find((item) => item.route === path);
-      if (!target && path !== "news/") { window.open(link.href, "_blank", "noopener,noreferrer"); return; }
+        ?? project.news.map((record) => ({ record, route: `${newsDirectory}/${record.date}/${record.slug}/` })).find((item) => item.route === path);
+      if (!target && path !== `${newsDirectory}/`) { window.open(link.href, "_blank", "noopener,noreferrer"); return; }
       selected = target?.record.id; renderEditor(); renderLists();
     })));
     return;
@@ -767,7 +821,39 @@ async function save() {
   status(dirty ? "More recent changes are still unsaved." : native ? "Saved locally to SQLite." : "Preview only: changes are not stored.");
   return normalized;
 }
+function clearPreviewSession() {
+  previewSession = undefined;
+  $("preview-session").hidden = true;
+  $("preview-connection").hidden = native;
+  $("preview").replaceChildren();
+  isPreview = false;
+  renderEditor();
+}
 if ($("editor-form")) {
+$("preview-connection").addEventListener("submit", run(async () => {
+  const form = $("preview-connection");
+  const submit = form.querySelector("button");
+  const server = previewServer($("preview-server").value, window.location);
+  const username = $("preview-user").value;
+  const password = $("preview-password").value;
+  $("preview-password").value = "";
+  submit.disabled = true;
+  try {
+    const { token } = await previewRequest(server, "session", { data: { username, password } });
+    if (typeof token !== "string" || !/^[a-f0-9]{64}$/.test(token)) throw new Error("Invalid Webeasy session.");
+    previewSession = { server, token };
+    form.hidden = true;
+    $("preview-session").hidden = false;
+    $("preview-session-user").textContent = username;
+    status("Signed in for previews. Browser edits are not published.");
+  } finally { submit.disabled = false; }
+}));
+$("preview-sign-out").addEventListener("click", run(async () => {
+  const session = previewSession;
+  clearPreviewSession();
+  if (session) await previewRequest(session.server, "session", { token: session.token, method: "DELETE" });
+  status("Signed out.");
+}));
 $("save").addEventListener("click", run(save));
 $("editor-form").addEventListener("submit", run(save));
 document.querySelectorAll(".editor-shell > header a").forEach((link) => {
@@ -781,7 +867,8 @@ $("export").addEventListener("click", run(async () => {
   try {
     const normalized = await save();
     status("Preparing website...");
-    await request("export", { files: renderSite(normalized, catalog), referencedMedia: referencedMedia(normalized, window) });
+    const { files, referencedMedia } = await request("render", { project: normalized });
+    await request("export", { files, referencedMedia });
     status(dirty ? "Website export ready. More recent changes are still unsaved." : "Website ready to save or share. The SQLite database is not included.");
   } finally { $("export").disabled = !native; }
 }));
@@ -789,12 +876,12 @@ $("add-page").addEventListener("click", run(() => createContent("page")));
 $("add-subpage").addEventListener("click", run(() => createContent("page", findSelected()?.record)));
 $("add-news").addEventListener("click", run(() => createContent("news")));
 $("preview-toggle").addEventListener("click", run(() => {
-  if (!isPreview) normalizeProject(project, sanitize, sanitizeShort);
-  isPreview = !isPreview; renderEditor();
+  if (!isPreview && !native && !previewSession) { $("preview-server").focus(); throw new Error("Sign in to a Webeasy server to preview."); }
+  isPreview = !isPreview; return renderEditor();
 }));
 $("preview-news").addEventListener("click", run(() => {
-  normalizeProject(project, sanitize, sanitizeShort);
-  selected = undefined; isPreview = true; renderEditor(); renderLists();
+  if (!native && !previewSession) { $("preview-server").focus(); throw new Error("Sign in to a Webeasy server to preview."); }
+  selected = undefined; isPreview = true; renderLists(); return renderEditor();
 }));
 window.addEventListener("beforeunload", (event) => {
   if (dirty) { event.preventDefault(); event.returnValue = ""; }
@@ -805,7 +892,11 @@ run(async () => {
   selected = project.pages[0]?.id ?? project.news[0]?.id;
   $("storage-mode").textContent = native
     ? "Local SQLite project. Save edits before closing the app."
-    : "Browser preview only: edits are not stored. The mobile apps use local SQLite.";
+    : t("Browser drafts are not stored or published.");
+  if (!native) {
+    $("preview-connection").hidden = false;
+    $("preview-server").value = new URL("api/", window.location).href;
+  }
   $("export").disabled = !native;
   $("content-navigation").open = window.matchMedia("(min-width: 60rem)").matches;
   renderLists(); renderEditor(); status("Ready.");

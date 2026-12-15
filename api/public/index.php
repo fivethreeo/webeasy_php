@@ -2,9 +2,8 @@
 declare(strict_types=1);
 
 require dirname(__DIR__) . '/Application.php';
-require dirname(__DIR__) . '/Publication.php';
 
-header('Cache-Control: no-store');
+header('Cache-Control: no-store, no-transform');
 header('X-Content-Type-Options: nosniff');
 
 function respond(mixed $response, int $status = 200): never {
@@ -59,7 +58,8 @@ function payload(int $limit = 16 * 1024 * 1024): object {
 }
 
 function expectedRevision(): int {
-    if (!preg_match('/\A"([1-9][0-9]{0,9})"\z/', $_SERVER['HTTP_IF_MATCH'] ?? '', $match)) {
+    // Hosting proxies may weaken the numeric revision ETag when compressing the response.
+    if (!preg_match('/\A(?:W\/)?"([1-9][0-9]{0,9})"\z/', $_SERVER['HTTP_IF_MATCH'] ?? '', $match)) {
         throw new ApiError(428, 'Load the shared site before editing it.');
     }
     return (int)$match[1];
@@ -76,11 +76,32 @@ function createSession(Store $store, string $username, string $role): array {
     return ['token' => $token, 'role' => $role, 'username' => $username];
 }
 
+function signInAccount(Store $store, string $username): array|false {
+    return $store->query('SELECT a.username, a.role, a.password_hash, i.account_id
+        FROM accounts a LEFT JOIN account_ids i ON i.username = a.username WHERE a.username = ?', [$username])->fetch();
+}
+
 try {
     $route = trim(parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH), '/');
     $prefix = trim(getenv('WEBEASY_API_PREFIX') ?: '', '/');
     if ($prefix && str_starts_with($route, $prefix . '/')) $route = substr($route, strlen($prefix) + 1);
     $method = $_SERVER['REQUEST_METHOD'];
+    if ($route === 'session' || $route === 'render') {
+        $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
+        $editor = getenv('WEBEASY_EDITOR_ORIGIN');
+        header('Vary: Origin');
+        if ($editor && $origin === $editor && preg_match('~\Ahttps://[a-zA-Z0-9.-]+(?::[0-9]+)?\z~', $editor)) {
+            header("Access-Control-Allow-Origin: $editor");
+            if ($method === 'OPTIONS') {
+                header('Access-Control-Allow-Methods: ' . ($route === 'session' ? 'POST, DELETE' : 'POST'));
+                header('Access-Control-Allow-Headers: Authorization, Content-Type');
+                http_response_code(204);
+                exit;
+            }
+        } elseif ($method === 'OPTIONS') {
+            respond(['error' => 'Browser editor origin is not allowed.'], 403);
+        }
+    }
     if ($method === 'GET' && in_array($route, ['contact', 'contact.json'], true)) {
         contactPage($route === 'contact.json');
     }
@@ -122,11 +143,26 @@ try {
         if (!is_string($username) || !is_string($password) || strlen($username) > 80 || strlen($password) > 72) {
             throw new ApiError(401, 'Invalid username or password.');
         }
-        $account = $store->query('SELECT * FROM accounts WHERE username = ?', [$username])->fetch();
+        $account = signInAccount($store, $username);
         $valid = password_verify($password, $account['password_hash'] ?? '$2y$12$HX4M1QnSSE.4pQsC9TARXeH/BaLJWfrGJASaWqFCH5Ru8BItoTVIa');
         if (!$account || !$valid) throw new ApiError(401, 'Invalid username or password.');
-        $store->query('DELETE FROM sessions WHERE expires_at <= ?', [time()]);
-        respond(createSession($store, $account['username'], $account['role']));
+        $store->db->beginTransaction();
+        try {
+            // Share the account reset lock without holding it during password verification.
+            $store->db->exec('UPDATE site_revision SET revision = revision WHERE id = 1');
+            $current = signInAccount($store, $account['username']);
+            if (!$current || $current['account_id'] !== $account['account_id']
+                || !hash_equals($current['password_hash'], $account['password_hash'])) {
+                throw new ApiError(401, 'Invalid username or password.');
+            }
+            $store->query('DELETE FROM sessions WHERE expires_at <= ?', [time()]);
+            $session = createSession($store, $current['username'], $current['role']);
+            $store->db->commit();
+        } catch (Throwable $error) {
+            $store->db->rollBack();
+            throw $error;
+        }
+        respond($session);
     }
     if ($route === 'account' && $method === 'DELETE') {
         changeAccount($store);
@@ -157,12 +193,15 @@ try {
         $role = $data->role ?? '';
         if (!is_string($username) || !preg_match('/\A[a-z0-9][a-z0-9_.-]{0,79}\z/', $username)
             || !in_array($role, ['editor', 'viewer'], true)) throw new ApiError(422, 'Enter a valid username and role.');
-        if ($store->query('SELECT 1 FROM accounts WHERE username = ?', [$username])->fetchColumn()) {
-            throw new ApiError(409, 'That username is already in use.');
-        }
         $token = bin2hex(random_bytes(32));
         $store->db->beginTransaction();
         try {
+            // Serialize invitation issuance with account changes, without bumping the content revision.
+            $store->db->exec('UPDATE site_revision SET revision = revision WHERE id = 1');
+            if (session($store)['role'] !== 'admin') throw new ApiError(403, 'Only admins can invite users.');
+            if ($store->query('SELECT 1 FROM accounts WHERE username = ?', [$username])->fetchColumn()) {
+                throw new ApiError(409, 'That username is already in use.');
+            }
             $store->query('DELETE FROM invitations WHERE username = ? OR expires_at <= ?', [$username, time()]);
             $store->insert('invitations', ['token_hash' => hash('sha256', $token), 'username' => $username,
                 'role' => $role, 'expires_at' => time() + 86400]);
@@ -177,13 +216,13 @@ try {
         $store->query('DELETE FROM sessions WHERE token_hash = ?', [hash('sha256', substr($_SERVER['HTTP_AUTHORIZATION'], 7))]);
         respond((object)[]);
     }
-    if ($route === 'project' && $method === 'GET') {
+    if (($route === 'project' || $route === 'published') && $method === 'GET') {
         for ($attempt = 0; $attempt < 3; $attempt++) {
             $revision = $store->revision();
             $project = $store->project() + ['contentTimes' => $store->contentTimes()];
             if ($revision === $store->revision()) {
                 putTag($revision);
-                respond($project);
+                respond($route === 'published' ? ['project' => $project] : $project);
             }
         }
         throw new ApiError(409, 'The shared site is changing. Try loading it again.');
@@ -199,9 +238,6 @@ try {
     }
     if ($route === 'templates' && $method === 'GET') respond(templateSources($store));
     if ($route === 'assets' && $method === 'GET') respond(assetFiles($store));
-    if ($route === 'published' && $method === 'GET') {
-        respond((object)['project' => ($published = $store->metadata('published_project')) ? jsonDecode($published) : null]);
-    }
     if ($route === 'backup' && $method === 'GET') {
         if ($account['role'] !== 'admin') throw new ApiError(403, 'Only admins can back up the site.');
         $revision = $store->revision();
@@ -225,6 +261,7 @@ try {
             if ($account['role'] !== 'admin') throw new ApiError(403, 'Only admins can restore backups.');
             $input = payload(128 * 1024 * 1024);
             return $store->write($revision, function () use ($store, $input) {
+                if (session($store)['role'] !== 'admin') throw new ApiError(403, 'Only admins can restore backups.');
                 restore($store, $input);
                 return (object)[];
             });
@@ -236,6 +273,8 @@ try {
             $templates = checkedTemplates($route === 'templates' ? $input : ($input->templates ?? null));
             $assets = $route === 'customization' ? checkedAssets($input->assets ?? null) : null;
             return $store->write($revision, function () use ($store, $templates, $assets) {
+                if (session($store)['role'] !== 'admin') throw new ApiError(403, 'Only admins can change templates and assets.');
+                validatePublicSite($store, $store->project(), $templates, $assets);
                 $store->setMetadata('templates', jsonEncode($templates));
                 if ($assets !== null) $store->setMetadata('assets', jsonEncode($assets));
                 return (object)[];
@@ -256,6 +295,7 @@ try {
             $bytes = body(32 * 1024 * 1024);
             if (!$bytes) throw new ApiError(422, 'The media file is empty.');
             return $store->write($revision, function () use ($store, $bytes, $suggested, $mime, $types, $id, $original) {
+                if (session($store)['role'] === 'viewer') throw new ApiError(403, 'This account can only view the shared site.');
                 $stem = pathinfo($suggested, PATHINFO_FILENAME);
                 $filename = "$stem.{$types[$mime]}";
                 for ($i = 2; $store->query('SELECT id FROM media WHERE LOWER(filename) = LOWER(?)', [$filename])->fetchColumn() !== false; $i++) {

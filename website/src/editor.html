@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self' 'wasm-unsafe-eval'; img-src 'self'; media-src 'self'; connect-src 'self'; frame-src 'none'; base-uri 'self'; object-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self' https:; media-src 'self' https:; connect-src 'self' https:; frame-src 'self'; form-action 'none'; base-uri 'none'; object-src 'none'">
   <title>Webeasy editor</title>
   <link rel="stylesheet" href="assets/editor.css">
   <script defer src="assets/editor.js"></script>
@@ -15,6 +15,16 @@
       <p id="storage-mode">Opening local project...</p>
       <nav class="cluster" aria-label="Examples"><a href="index.html">Templates</a><a href="showcase.html">Building blocks</a></nav>
     </header>
+    <form class="stack box" id="preview-connection" hidden>
+      <label class="stack">Webeasy API URL<input id="preview-server" type="url" required spellcheck="false"></label>
+      <label class="stack">Username<input id="preview-user" autocomplete="username" required></label>
+      <label class="stack">Password<input id="preview-password" type="password" autocomplete="current-password" maxlength="72" required></label>
+      <div class="cluster"><button type="submit">Sign in for previews</button></div>
+    </form>
+    <div class="cluster" id="preview-session" hidden>
+      <span id="preview-session-user"></span>
+      <button id="preview-sign-out" type="button">Sign out</button>
+    </div>
     <div class="cluster save-actions" aria-label="Saving and export">
       <button id="save" type="button">Save</button>
       <button id="export" type="button">Export website</button>

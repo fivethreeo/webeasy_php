@@ -3,6 +3,7 @@
     <string name="ui_d29a0939bcb5" formatted="false">"(empty)"</string>
     <string name="ui_ec8d4d0ec7a6" formatted="false">"Accept an invitation"</string>
     <string name="ui_7e17aadc3039" formatted="false">"Accept invitation"</string>
+    <string name="ui_8241dd0546f4" formatted="false">"Account and site data"</string>
     <string name="ui_9fd728c66c9a" formatted="false">"Add"</string>
     <string name="ui_2f328a71a92f" formatted="false">"Add aside"</string>
     <string name="ui_b8884491e491" formatted="false">"Add cover image"</string>
@@ -17,6 +18,7 @@
     <string name="ui_b53f3ff91b5b" formatted="false">"Alternative text"</string>
     <string name="ui_98b7abb057c4" formatted="false">"Alternative text (images)"</string>
     <string name="ui_5e7de49a40c3" formatted="false">"Any time"</string>
+    <string name="ui_42b8f6a1cdb7" formatted="false">"App privacy contact"</string>
     <string name="ui_b99a17e406e5" formatted="false">"Asides"</string>
     <string name="ui_d95082a2ee57" formatted="false">"Author"</string>
     <string name="ui_2dc783e6b491" formatted="false">"Author (optional)"</string>
@@ -25,10 +27,12 @@
     <string name="ui_ce344e3d55a2" formatted="false">"Backing up saved database and media..."</string>
     <string name="ui_9bb725005055" formatted="false">"Before"</string>
     <string name="ui_94fee62e68e2" formatted="false">"Bold"</string>
+    <string name="ui_0320e7e59103" formatted="false">"Browser drafts are not stored or published."</string>
     <string name="ui_ce51b395cd6b" formatted="false">"Bulleted list"</string>
     <string name="ui_20c579c3da98" formatted="false">"Bullets"</string>
     <string name="ui_f6feef27d67b" formatted="false">"Camera is unavailable."</string>
     <string name="ui_19766ed6ccb2" formatted="false">"Cancel"</string>
+    <string name="ui_5400b7935074" formatted="false">"Cannot connect to the Webeasy server. Check its URL and browser editor access."</string>
     <string name="ui_f7fdb4dce189" formatted="false">"Cannot connect to Webeasy."</string>
     <string name="ui_1ff349c1f88d" formatted="false">"Cannot create invitation."</string>
     <string name="ui_97fa26f1b54a" formatted="false">"Cannot generate content."</string>
@@ -71,7 +75,9 @@
     <string name="ui_ca996f22e33e" formatted="false">"Date field"</string>
     <string name="ui_e2d0a54968ea" formatted="false">"Delete"</string>
     <string name="ui_a2e20a335700" formatted="false">"Delete account"</string>
+    <string name="ui_7ab60595358e" formatted="false">"Delete your account"</string>
     <string name="ui_e3b4e711266e" formatted="false">"Delete your account?"</string>
+    <string name="ui_4f8a807b3045" formatted="false">"Device access"</string>
     <string name="ui_470e7ee2a579" formatted="false">"Discard unsaved changes?"</string>
     <string name="ui_cd76b2debde1" formatted="false">"Don't save"</string>
     <string name="ui_11a6767d5674" formatted="false">"Done"</string>
@@ -89,6 +95,7 @@
     <string name="ui_a41719c3019b" formatted="false">"Enter a URL"</string>
     <string name="ui_96552e82cfcf" formatted="false">"Enter a valid password."</string>
     <string name="ui_a4f75be55493" formatted="false">"Enter a valid username."</string>
+    <string name="ui_db56c78e1fdd" formatted="false">"Enter an HTTPS Webeasy API URL without credentials, a query, or a fragment."</string>
     <string name="ui_3664895579f0" formatted="false">"Export"</string>
     <string name="ui_65468bf1ee7f" formatted="false">"Exported snapshot excludes newer edits."</string>
     <string name="ui_39683429d3b8" formatted="false">"Figure details"</string>
@@ -102,6 +109,7 @@
     <string name="ui_df78f14225f4" formatted="false">"Heading 4"</string>
     <string name="ui_8b9c54a41e63" formatted="false">"Heading 5"</string>
     <string name="ui_c5225c24c27d" formatted="false">"Heading 6"</string>
+    <string name="ui_3a78695388b3" formatted="false">"Home"</string>
     <string name="ui_1aa4cb0bcca7" formatted="false">"Image"</string>
     <string name="ui_d7a4adbd0506" formatted="false">"Image details"</string>
     <string name="ui_dcfd4ca9f766" formatted="false">"Image optimization (optional)"</string>
@@ -112,6 +120,7 @@
     <string name="ui_421eaa9e095d" formatted="false">"Insert link"</string>
     <string name="ui_f9b02b8c3a21" formatted="false">"Insert or edit link"</string>
     <string name="ui_7bb2351d67c9" formatted="false">"Insert video"</string>
+    <string name="ui_576d57876df6" formatted="false">"Invalid Webeasy session."</string>
     <string name="ui_e6aa1cb87f29" formatted="false">"Invitation QR code"</string>
     <string name="ui_6ac487a0242c" formatted="false">"Invite user"</string>
     <string name="ui_9bf37cb58a69" formatted="false">"Italic"</string>
@@ -146,7 +155,6 @@
     <string name="ui_cc62f6c7b2a8" formatted="false">"Numbered list"</string>
     <string name="ui_b0640f0fc460" formatted="false">"Numbers"</string>
     <string name="ui_565339bc4d33" formatted="false">"OK"</string>
-    <string name="ui_2c3d7cf958aa" formatted="false">"Open contact page"</string>
     <string name="ui_5b89b282330a" formatted="false">"Opening local SQLite project..."</string>
     <string name="ui_2ed397442433" formatted="false">"Ordered list"</string>
     <string name="ui_0a30a815d67d" formatted="false">"Page"</string>
@@ -170,6 +178,7 @@
     <string name="ui_cc05ddc06e56" formatted="false">"Publish website"</string>
     <string name="ui_f3310e9a2ac9" formatted="false">"Publish website?"</string>
     <string name="ui_8ead5407b6bb" formatted="false">"Published snapshot excludes newer edits."</string>
+    <string name="ui_9cddfa638715" formatted="false">"Publishing and backups"</string>
     <string name="ui_2bbbb90e7743" formatted="false">"Publishing paths"</string>
     <string name="ui_7af579b774de" formatted="false">"Publishing website..."</string>
     <string name="ui_eb4cdebd82bf" formatted="false">"Quote"</string>
@@ -196,6 +205,7 @@
     <string name="ui_8e40b9e9dcd6" formatted="false">"Saved and published."</string>
     <string name="ui_47f0c8df338d" formatted="false">"Saved locally to SQLite."</string>
     <string name="ui_58ac5648b3da" formatted="false">"Saved securely on this device. The connection is checked when you publish."</string>
+    <string name="ui_466ec8c8d08f" formatted="false">"Saving publishes your site content and referenced media to the website. Your site operator manages server logs and backups. Contact them about how long they keep that data."</string>
     <string name="ui_c65896eb51f4" formatted="false">"Scan in Webeasy or share the link. It expires after 24 hours or after one use."</string>
     <string name="ui_fc8559875104" formatted="false">"Search titles"</string>
     <string name="ui_c44018df6c4d" formatted="false">"Secondary title"</string>
@@ -210,7 +220,11 @@
     <string name="ui_c934b953b127" formatted="false">"Short content formatting"</string>
     <string name="ui_b12a6ef8938f" formatted="false">"Show changes"</string>
     <string name="ui_bfd402b2f6f3" formatted="false">"Sign in"</string>
+    <string name="ui_249880fbe3d8" formatted="false">"Sign in for previews"</string>
+    <string name="ui_792c6aa99723" formatted="false">"Sign in to a Webeasy server to preview."</string>
     <string name="ui_48f0d3d397d4" formatted="false">"Sign out"</string>
+    <string name="ui_8ffb653042c9" formatted="false">"Signed in for previews. Browser edits are not published."</string>
+    <string name="ui_c99a647715b4" formatted="false">"Signed out."</string>
     <string name="ui_3fee95da5ab6" formatted="false">"Simple"</string>
     <string name="ui_d621ba202d03" formatted="false">"Simple hides sections and covers. Advanced shows all options."</string>
     <string name="ui_1f26981b37fb" formatted="false">"Simple page"</string>
@@ -219,13 +233,19 @@
     <string name="ui_9aabbcb2c18d" formatted="false">"Strikethrough"</string>
     <string name="ui_c6749253a5bd" formatted="false">"Subheading (optional)"</string>
     <string name="ui_5f9164e8a675" formatted="false">"Subpages"</string>
+    <string name="ui_be91940b79f4" formatted="false">"Support"</string>
     <string name="ui_4f49cbafa0dc" formatted="false">"Support and privacy"</string>
     <string name="ui_7d3aa623b463" formatted="false">"Take a picture of a Webeasy invitation QR code."</string>
     <string name="ui_5d97227d213f" formatted="false">"Take a QR picture"</string>
+    <string name="ui_b19a744f4608" formatted="false">"That URL did not return a Webeasy API response."</string>
+    <string name="ui_bd6b17244203" formatted="false">"The app remembers your server address and editor preferences on your device. It uses the camera or selected photos only when you choose to scan an invitation or add media."</string>
     <string name="ui_142aae58ee55" formatted="false">"The operation failed."</string>
+    <string name="ui_03e90ac889e8" formatted="false">"The Webeasy server could not complete the request."</string>
+    <string name="ui_4c0b95793a93" formatted="false">"This page was not rendered."</string>
     <string name="ui_8b087a68d6e0" formatted="false">"This removes site access and signs the user out on all devices."</string>
     <string name="ui_33b93476cf59" formatted="false">"Time"</string>
     <string name="ui_7e8cd2056da7" formatted="false">"Title"</string>
+    <string name="ui_5564d90eb6f3" formatted="false">"To delete your account, sign in and choose Delete account in Settings. This revokes your sessions but does not remove shared website content. Contact your site operator for other privacy requests."</string>
     <string name="ui_02f843261112" formatted="false">"Underline"</string>
     <string name="ui_a8283ade3185" formatted="false">"Undo"</string>
     <string name="ui_b764cdc0eab7" formatted="false">"Unknown"</string>
@@ -243,8 +263,11 @@
     <string name="ui_dab5ec7cc48f" formatted="false">"Video details"</string>
     <string name="ui_678bfa6af48b" formatted="false">"Viewer"</string>
     <string name="ui_5891ab1a7aca" formatted="false">"Wait for the current operation to finish."</string>
+    <string name="ui_ccc408aed033" formatted="false">"Webeasy API URL"</string>
     <string name="ui_e0f4e6032ff5" formatted="false">"Webeasy invitation"</string>
+    <string name="ui_6db1446c1dab" formatted="false">"Webeasy sends your sign-in details, edits, and uploaded media to the Webeasy server you choose. Your server manages your account and access to the shared site."</string>
     <string name="ui_dcdd2d4c15ca" formatted="false">"Website language"</string>
+    <string name="ui_a76ef19d56df" formatted="false">"Website preview"</string>
     <string name="ui_7e40e49ce25b" formatted="false">"Website published, but its change snapshot could not be saved."</string>
     <string name="ui_5f49da79230f" formatted="false">"Website published."</string>
     <string name="ui_30dd903ba6dd" formatted="false">"Website ready to export."</string>

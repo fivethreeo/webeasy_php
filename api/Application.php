@@ -2,23 +2,11 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/Store.php';
+require_once __DIR__ . '/Publication.php';
 
 function renderProject(string $mode, mixed $input): object {
-    $binary = getenv('WEBEASY_RENDERER') ?: dirname(__DIR__) . '/dist/renderer/webeasy';
-    $descriptors = [tmpfile(), tmpfile()];
-    if (!$descriptors[0] || !$descriptors[1]) throw new RuntimeException('Cannot open renderer streams.');
-    try {
-        fwrite($descriptors[0], jsonEncode($input));
-        rewind($descriptors[0]);
-        $process = proc_open([$binary, $mode], [0 => $descriptors[0], 1 => $descriptors[1], 2 => ['file', '/dev/null', 'a']], $pipes);
-        if (!is_resource($process) || proc_close($process) !== 0) throw new RuntimeException('The renderer failed.');
-        rewind($descriptors[1]);
-        $output = jsonDecode(stream_get_contents($descriptors[1]));
-        if (isset($output->error)) throw new ApiError(422, $output->error);
-        return $output;
-    } finally {
-        foreach ($descriptors as $stream) fclose($stream);
-    }
+    require_once __DIR__ . '/ProjectRenderer.php';
+    return (new ProjectRenderer())->run($mode, $input);
 }
 
 function templateSources(Store $store): object {
@@ -131,9 +119,10 @@ function backup(Store $store, bool $inApp = true): array {
     if ($inApp && (int)$store->query('SELECT SUM(size) FROM media')->fetchColumn() > 64 * 1024 * 1024) {
         throw new ApiError(413, 'The backup is too large for an in-app transfer. Use the backup CLI.');
     }
-    return ['version' => 1, 'project' => $store->project() + ['contentTimes' => $store->contentTimes()],
+    $project = $store->project() + ['contentTimes' => $store->contentTimes()];
+    return ['version' => 1, 'project' => $project,
         'templates' => templateSources($store), 'assets' => assetFiles($store),
-        'published' => ($published = $store->metadata('published_project')) ? jsonDecode($published) : null,
+        'published' => $project,
         'media' => (object)$store->query('SELECT id, body FROM media_data')->fetchAll(PDO::FETCH_KEY_PAIR)];
 }
 
@@ -143,7 +132,6 @@ function restore(Store $store, object $input): void {
     $templates = checkedTemplates($input->templates ?? null);
     $assets = checkedAssets($input->assets ?? null);
     $project = renderProject('normalize', $input->project)->project;
-    $published = isset($input->published) ? renderProject('normalize', $input->published)->project : null;
     foreach (['asides', 'sections', 'pages', 'news', 'media_data', 'media'] as $table) $store->db->exec("DELETE FROM $table");
     foreach ($project->media as $record) {
         $body = $input->media->{$record->id} ?? null;
@@ -156,7 +144,7 @@ function restore(Store $store, object $input): void {
     $store->restoreContentTimes($input->project->contentTimes ?? new stdClass());
     $store->setMetadata('templates', jsonEncode($templates));
     $store->setMetadata('assets', jsonEncode($assets));
-    $store->setMetadata('published_project', $published ? jsonEncode($published) : '');
+    validatePublicSite($store, $project, $templates, $assets);
 }
 
 function seed(Store $store): void {
@@ -175,6 +163,7 @@ function seed(Store $store): void {
         }
         $store->saveProject($starter);
         foreach (jsonDecode(file_get_contents("$root/metadata.json")) as $name => $value) $store->setMetadata($name, $value);
+        validatePublicSite($store, $starter);
         $store->insert('site_revision', ['id' => 1, 'revision' => 1]);
         $store->db->commit();
     } catch (Throwable $error) {

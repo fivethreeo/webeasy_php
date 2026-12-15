@@ -6,11 +6,8 @@ import subprocess
 import tarfile
 import tempfile
 import sys
-from threading import Thread
 import unittest
 from unittest.mock import patch
-from urllib.parse import urlencode
-from urllib.request import Request, urlopen
 
 import deploy_php
 
@@ -23,13 +20,10 @@ class DeploymentTest(unittest.TestCase):
         self.target = self.root / "app"
         self.shims = self.root / "bin"
         self.shims.mkdir()
-        self.write_shim("aws", """case "$1" in
-    --version) echo 'aws-cli/2.40.0' ;;
-    *) echo '{"IfNoneMatch": ""}' ;;
-esac
-""")
+        self.write_shim("aws", "exit 1\n")
         self.write_shim("php", """case "$1" in
-    -r) printf "'%s'" "$PATH" ;;
+    -r)
+        if [ "$#" -eq 3 ]; then test -f "$3"; else printf "'%s'" "$PATH"; fi ;;
     *) test "$1" = api/manage.php && test "$2" = init && touch var/db ;;
 esac
 """)
@@ -126,8 +120,7 @@ fi
 
     def package(self, archive, database=None, contact=None):
         with tarfile.open(fileobj=archive, mode="w:gz") as tar:
-            for name, contents in (("dist/renderer/webeasy", b"#!/bin/sh\ncat >/dev/null\n"),
-                                   ("api/backup-s3.php", b"<?php\n")):
+            for name, contents in (("api/vendor/autoload.php", b"<?php\n"), ("api/backup-s3.php", b"<?php\n")):
                 entry = tarfile.TarInfo(name)
                 entry.size, entry.mode = len(contents), 0o700
                 tar.addfile(entry, io.BytesIO(contents))
@@ -153,13 +146,14 @@ fi
         self.assertEqual(statement["Condition"]["StringEquals"], {"s3:x-amz-server-side-encryption": "AES256"})
         (self.target / "state/db").write_text("existing site")
         website = self.target / "site"
-        (website / "build").mkdir()
+        (website / "build").mkdir(parents=True)
         (website / "build/index.html").write_text("existing homepage")
         (website / "current").symlink_to("build")
         self.deploy()
         self.assertNotEqual((self.target / "current").resolve(), first_release)
         self.assertEqual((self.target / "current/var/db").read_text(), "existing site")
-        self.assertEqual((self.target / "current/site/current/index.html").read_text(), "existing homepage")
+        self.assertFalse((self.target / "current/site").exists())
+        self.assertEqual((website / "current/index.html").read_text(), "existing homepage")
         self.backup.provision(self.remote)
         self.assertIn("0 2 * * * /bin/other-job\n15 03 * * * ", self.cron.read_text())
         self.assertEqual(self.cron.read_text().count("webeasy-backup:"), 1)
@@ -184,7 +178,7 @@ fi
         [create] = [args for args in self.calls if "create-bucket" in args]
         self.assertNotIn("--create-bucket-configuration", create)
 
-    def test_bucket_override_is_displayed_and_used_without_modifying_bucket(self):
+    def test_bucket_override_is_used_without_modifying_bucket(self):
         self.deploy()
         self.bucket_exists = True
         result = deploy_php.Backup("existing-backups").provision(self.remote)
@@ -192,7 +186,6 @@ fi
         self.assertTrue(self.policy["Statement"][0]["Resource"].startswith(
             "arn:aws:s3:::existing-backups/webeasy/backups/"))
         self.assertFalse(any("create-bucket" in args or "put-public-access-block" in args for args in self.calls))
-        self.assertIn(b"Existing bucket existing-backups", deploy_php.page("token", bucket="existing-backups"))
 
     def test_bucket_override_must_exist_and_block_public_access(self):
         self.deploy()
@@ -215,70 +208,6 @@ fi
         self.assertIsNone(self.user)
         self.assertFalse((self.target / "state/backup-job").exists())
 
-    def test_form_shows_read_only_s3_settings_for_local_profile(self):
-        form = deploy_php.page("token").decode()
-        self.assertIn('formaction="/backups/setup">Set up S3 backups', form)
-        self.assertIn("Local AWS CLI profile:</strong> local", form)
-        self.assertIn("Region:</strong> eu-north-1", form)
-        self.assertIn("Daily at 03:15 server time", form)
-        self.assertFalse(any("get-caller-identity" in args for args in self.calls))
-        for field in ("bucket", "prefix", "region", "profile", "time"):
-            self.assertNotIn(f'name="{field}"', form)
-
-    def test_form_escapes_profile_and_respects_region_override(self):
-        with patch.dict(os.environ, {"AWS_PROFILE": "<local>", "AWS_REGION": "eu-west-1"}):
-            form = deploy_php.page("token").decode()
-        self.assertIn("&lt;local&gt;", form)
-        self.assertIn("Region:</strong> eu-west-1", form)
-        self.assertEqual(self.calls, [])
-
-    def test_deploy_does_not_provision_until_explicit_backup_setup(self):
-        with deploy_php.HTTPServer(("127.0.0.1", 0), deploy_php.Configure) as server:
-            server.token, server.bucket, server.project = "token", None, "test-project"
-            origin = f"http://127.0.0.1:{server.server_port}"
-            thread = Thread(target=server.serve_forever)
-            thread.start()
-            try:
-                fields = {"token": "token", "host": self.remote.host, "path": self.remote.path}
-
-                def submit(endpoint, values):
-                    request = Request(origin + endpoint, data=urlencode(values).encode(), headers={"Origin": origin})
-                    with urlopen(request, timeout=5) as response:
-                        return response.read().decode()
-
-                with patch.object(deploy_php, "package", side_effect=self.package) as package:
-                    db_fields = {**fields, "dsn": "mysql:host=localhost;dbname=webeasy",
-                                 "user": "web", "db-password": "private-test-password"}
-                    self.assertNotIn(db_fields["db-password"], submit("/save-database", db_fields))
-                    with urlopen(origin, timeout=5) as response:
-                        form = response.read().decode()
-                    self.assertIn(db_fields["dsn"], form)
-                    self.assertNotIn(db_fields["db-password"], form)
-                    self.assertEqual(deploy_php.load_database("test-project")["password"], db_fields["db-password"])
-                    deploy_php.database_file("test-project").unlink()
-                    self.assertIn("Backup settings were not changed", submit("/deploy", fields))
-                    with urlopen(origin, timeout=5) as response:
-                        self.assertIn(f'name="host" type="text" value="{self.remote.host}"',
-                                      response.read().decode())
-                    self.assertFalse(any("sts" in args or "iam" in args or "s3api" in args for args in self.calls))
-                    self.assertFalse(self.bucket_exists)
-                    self.assertIn("Nightly backups scheduled", submit("/backups/setup", fields))
-                    package.assert_called_once()
-                    contact = {"support-email": "support@example.test",
-                               "privacy-url": "https://example.test/privacy?source=app&lang=en"}
-                    self.assertIn("Contact details saved", submit("/save-contact", {**fields, **contact}))
-                    with urlopen(origin, timeout=5) as response:
-                        self.assertIn("source=app&amp;lang=en", response.read().decode())
-                    self.assertEqual(deploy_php.load_contact("test-project"), contact)
-                    self.assertIsNone(deploy_php.load_contact("another-project"))
-                    self.assertIn("Backup settings were not changed", submit("/deploy", fields))
-                    self.assertEqual(package.call_args.args[1:], (None, contact))
-                self.assertIsNotNone(self.user)
-                self.assertEqual(self.cron.read_text().count("webeasy-backup:"), 1)
-            finally:
-                server.shutdown()
-                thread.join()
-
     def test_database_settings_are_project_scoped_and_private(self):
         dsn = "pgsql:host=localhost;dbname=webeasy"
         with patch.object(sys, "argv", ["deploy_php.py", "configure-db", "--project", "first",
@@ -292,6 +221,20 @@ fi
         with self.assertRaisesRegex(deploy_php.DeployError, "must not contain credentials"):
             deploy_php.configure_database("first", dsn + ";password=secret", "web", None)
         self.assertEqual(deploy_php.load_database("first"), settings)
+
+    def test_imap_settings_are_local_project_scoped_and_private(self):
+        with patch.object(sys, "argv", ["deploy_php.py", "configure-imap", "--project", "first",
+                                       "--imap-host", "imap.example.test", "--imap-user", "mail@example.test",
+                                       "--imap-password-stdin"]), \
+                patch.object(sys, "stdin", io.StringIO(" test-password \n")), patch("builtins.print") as output:
+            deploy_php.main()
+        saved = deploy_php.imap_file("first")
+        self.assertEqual(saved.stat().st_mode & 0o777, 0o600)
+        self.assertEqual(json.loads(saved.read_text()), {"host": "imap.example.test", "port": 993,
+                         "user": "mail@example.test", "password": " test-password "})
+        self.assertFalse(deploy_php.imap_file("second").exists())
+        self.assertNotIn("test-password", str(output.call_args))
+        self.assertEqual(self.calls, [])
 
     def test_direct_deploy_uses_only_the_selected_projects_saved_target(self):
         deploy_php.save_target("first", self.remote)
@@ -337,15 +280,37 @@ fi
         with self.assertRaisesRegex(deploy_php.DeployError, "Symbolic links"):
             deploy_php.customization_payload(local)
 
-    def test_form_shows_the_prefix_used_for_provisioning(self):
+    def test_backup_command_uses_the_saved_target_and_project_prefix(self):
         self.deploy()
-        backup = deploy_php.Backup(project="my-project")
-        backup.provision(self.remote)
+        deploy_php.save_target("my-project", self.remote)
+        self.bucket_exists = True
+        with patch.object(sys, "argv", ["deploy_php.py", "setup-backups", "--project", "my-project",
+                                       "--bucket", "existing-backups"]), patch("builtins.print"):
+            deploy_php.main()
         resource = self.policy["Statement"][0]["Resource"]
-        prefix = resource.split(f"{backup.bucket}/", 1)[1].removesuffix("*")
-        self.assertEqual(prefix, "webeasy/backups/my-project/")
-        form = deploy_php.page("token", project="my-project").decode()
-        self.assertIn(f'id="backup-prefix">{prefix}</code>', form)
+        self.assertEqual(resource, "arn:aws:s3:::existing-backups/webeasy/backups/my-project/*")
+        self.assertEqual(self.cron.read_text().count("webeasy-backup:"), 1)
+
+    def test_cli_saves_target_and_archives_contact_without_database_credentials(self):
+        project = "manual"
+        def cli(*args):
+            with patch.object(sys, "argv", ["deploy_php.py", *args, "--project", project]), patch("builtins.print"):
+                deploy_php.main()
+
+        cli("configure-ssh", "--host", self.remote.host, "--install-dir", self.remote.path)
+        self.assertEqual(deploy_php.load_target(project).path, self.remote.path)
+        self.assertEqual(self.calls, [])
+        cli("configure-contact", "--support-email", "support@example.test")
+        deploy_php.configure_database(project, "mysql:host=localhost;dbname=webeasy", "web", "private-password")
+        output = self.root / "manual.tar.gz"
+        with patch.object(deploy_php, "package", side_effect=self.package) as package:
+            cli("archive", "--output", str(output))
+        package.assert_called_once()
+        self.assertEqual(package.call_args.kwargs, {"contact": {"support-email": "support@example.test", "privacy-url": ""}})
+        with tarfile.open(output) as archive:
+            self.assertNotIn("api/database.json", archive.getnames())
+        cli("configure-contact")
+        self.assertEqual(deploy_php.load_contact(project), {"support-email": "", "privacy-url": ""})
 
     def test_ssh_target_changes_credentials_but_not_project_prefix(self):
         self.deploy()

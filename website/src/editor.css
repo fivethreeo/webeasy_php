@@ -19,6 +19,12 @@
   --padding: min(var(--s0), 3vw);
 }
 
+#preview iframe {
+  inline-size: 100%;
+  min-block-size: 65vh;
+  border: 0;
+}
+
 .save-actions {
   position: sticky;
   inset-block-start: 0;

@@ -2,6 +2,7 @@
 "(empty)" = "(empty)";
 "Accept an invitation" = "Accept an invitation";
 "Accept invitation" = "Accept invitation";
+"Account and site data" = "Account and site data";
 "Add" = "Add";
 "Add aside" = "Add aside";
 "Add cover image" = "Add cover image";
@@ -16,6 +17,7 @@
 "Alternative text" = "Alternative text";
 "Alternative text (images)" = "Alternative text (images)";
 "Any time" = "Any time";
+"App privacy contact" = "App privacy contact";
 "Asides" = "Asides";
 "Author" = "Author";
 "Author (optional)" = "Author (optional)";
@@ -24,10 +26,12 @@
 "Backing up saved database and media..." = "Backing up saved database and media...";
 "Before" = "Before";
 "Bold" = "Bold";
+"Browser drafts are not stored or published." = "Browser drafts are not stored or published.";
 "Bulleted list" = "Bulleted list";
 "Bullets" = "Bullets";
 "Camera is unavailable." = "Camera is unavailable.";
 "Cancel" = "Cancel";
+"Cannot connect to the Webeasy server. Check its URL and browser editor access." = "Cannot connect to the Webeasy server. Check its URL and browser editor access.";
 "Cannot connect to Webeasy." = "Cannot connect to Webeasy.";
 "Cannot create invitation." = "Cannot create invitation.";
 "Cannot generate content." = "Cannot generate content.";
@@ -70,7 +74,9 @@
 "Date field" = "Date field";
 "Delete" = "Delete";
 "Delete account" = "Delete account";
+"Delete your account" = "Delete your account";
 "Delete your account?" = "Delete your account?";
+"Device access" = "Device access";
 "Discard unsaved changes?" = "Discard unsaved changes?";
 "Don't save" = "Don't save";
 "Done" = "Done";
@@ -88,6 +94,7 @@
 "Enter a URL" = "Enter a URL";
 "Enter a valid password." = "Enter a valid password.";
 "Enter a valid username." = "Enter a valid username.";
+"Enter an HTTPS Webeasy API URL without credentials, a query, or a fragment." = "Enter an HTTPS Webeasy API URL without credentials, a query, or a fragment.";
 "Export" = "Export";
 "Exported snapshot excludes newer edits." = "Exported snapshot excludes newer edits.";
 "Figure details" = "Figure details";
@@ -101,6 +108,7 @@
 "Heading 4" = "Heading 4";
 "Heading 5" = "Heading 5";
 "Heading 6" = "Heading 6";
+"Home" = "Home";
 "Image" = "Image";
 "Image details" = "Image details";
 "Image optimization (optional)" = "Image optimization (optional)";
@@ -111,6 +119,7 @@
 "Insert link" = "Insert link";
 "Insert or edit link" = "Insert or edit link";
 "Insert video" = "Insert video";
+"Invalid Webeasy session." = "Invalid Webeasy session.";
 "Invitation QR code" = "Invitation QR code";
 "Invite user" = "Invite user";
 "Italic" = "Italic";
@@ -145,7 +154,6 @@
 "Numbered list" = "Numbered list";
 "Numbers" = "Numbers";
 "OK" = "OK";
-"Open contact page" = "Open contact page";
 "Opening local SQLite project..." = "Opening local SQLite project...";
 "Ordered list" = "Ordered list";
 "Page" = "Page";
@@ -169,6 +177,7 @@
 "Publish website" = "Publish website";
 "Publish website?" = "Publish website?";
 "Published snapshot excludes newer edits." = "Published snapshot excludes newer edits.";
+"Publishing and backups" = "Publishing and backups";
 "Publishing paths" = "Publishing paths";
 "Publishing website..." = "Publishing website...";
 "Quote" = "Quote";
@@ -195,6 +204,7 @@
 "Saved and published." = "Saved and published.";
 "Saved locally to SQLite." = "Saved locally to SQLite.";
 "Saved securely on this device. The connection is checked when you publish." = "Saved securely on this device. The connection is checked when you publish.";
+"Saving publishes your site content and referenced media to the website. Your site operator manages server logs and backups. Contact them about how long they keep that data." = "Saving publishes your site content and referenced media to the website. Your site operator manages server logs and backups. Contact them about how long they keep that data.";
 "Scan in Webeasy or share the link. It expires after 24 hours or after one use." = "Scan in Webeasy or share the link. It expires after 24 hours or after one use.";
 "Search titles" = "Search titles";
 "Secondary title" = "Secondary title";
@@ -209,7 +219,11 @@
 "Short content formatting" = "Short content formatting";
 "Show changes" = "Show changes";
 "Sign in" = "Sign in";
+"Sign in for previews" = "Sign in for previews";
+"Sign in to a Webeasy server to preview." = "Sign in to a Webeasy server to preview.";
 "Sign out" = "Sign out";
+"Signed in for previews. Browser edits are not published." = "Signed in for previews. Browser edits are not published.";
+"Signed out." = "Signed out.";
 "Simple" = "Simple";
 "Simple hides sections and covers. Advanced shows all options." = "Simple hides sections and covers. Advanced shows all options.";
 "Simple page" = "Simple page";
@@ -218,13 +232,19 @@
 "Strikethrough" = "Strikethrough";
 "Subheading (optional)" = "Subheading (optional)";
 "Subpages" = "Subpages";
+"Support" = "Support";
 "Support and privacy" = "Support and privacy";
 "Take a picture of a Webeasy invitation QR code." = "Take a picture of a Webeasy invitation QR code.";
 "Take a QR picture" = "Take a QR picture";
+"That URL did not return a Webeasy API response." = "That URL did not return a Webeasy API response.";
+"The app remembers your server address and editor preferences on your device. It uses the camera or selected photos only when you choose to scan an invitation or add media." = "The app remembers your server address and editor preferences on your device. It uses the camera or selected photos only when you choose to scan an invitation or add media.";
 "The operation failed." = "The operation failed.";
+"The Webeasy server could not complete the request." = "The Webeasy server could not complete the request.";
+"This page was not rendered." = "This page was not rendered.";
 "This removes site access and signs the user out on all devices." = "This removes site access and signs the user out on all devices.";
 "Time" = "Time";
 "Title" = "Title";
+"To delete your account, sign in and choose Delete account in Settings. This revokes your sessions but does not remove shared website content. Contact your site operator for other privacy requests." = "To delete your account, sign in and choose Delete account in Settings. This revokes your sessions but does not remove shared website content. Contact your site operator for other privacy requests.";
 "Underline" = "Underline";
 "Undo" = "Undo";
 "Unknown" = "Unknown";
@@ -242,8 +262,11 @@
 "Video details" = "Video details";
 "Viewer" = "Viewer";
 "Wait for the current operation to finish." = "Wait for the current operation to finish.";
+"Webeasy API URL" = "Webeasy API URL";
 "Webeasy invitation" = "Webeasy invitation";
+"Webeasy sends your sign-in details, edits, and uploaded media to the Webeasy server you choose. Your server manages your account and access to the shared site." = "Webeasy sends your sign-in details, edits, and uploaded media to the Webeasy server you choose. Your server manages your account and access to the shared site.";
 "Website language" = "Website language";
+"Website preview" = "Website preview";
 "Website published, but its change snapshot could not be saved." = "Website published, but its change snapshot could not be saved.";
 "Website published." = "Website published.";
 "Website ready to export." = "Website ready to export.";
