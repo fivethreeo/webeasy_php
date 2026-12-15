@@ -2,6 +2,7 @@
 "(empty)" = "(empty)";
 "Accept an invitation" = "Accept an invitation";
 "Accept invitation" = "Accept invitation";
+"Account and site data" = "Account and site data";
 "Add" = "Add";
 "Add aside" = "Add aside";
 "Add cover image" = "Add cover image";
@@ -16,6 +17,7 @@
 "Alternative text" = "Alternative text";
 "Alternative text (images)" = "Alternative text (images)";
 "Any time" = "Any time";
+"App privacy contact" = "App privacy contact";
 "Asides" = "Asides";
 "Author" = "Author";
 "Author (optional)" = "Author (optional)";
@@ -70,7 +72,9 @@
 "Date field" = "Date field";
 "Delete" = "Delete";
 "Delete account" = "Delete account";
+"Delete your account" = "Delete your account";
 "Delete your account?" = "Delete your account?";
+"Device access" = "Device access";
 "Discard unsaved changes?" = "Discard unsaved changes?";
 "Don't save" = "Don't save";
 "Done" = "Done";
@@ -145,7 +149,6 @@
 "Numbered list" = "Numbered list";
 "Numbers" = "Numbers";
 "OK" = "OK";
-"Open contact page" = "Open contact page";
 "Opening local SQLite project..." = "Opening local SQLite project...";
 "Ordered list" = "Ordered list";
 "Page" = "Page";
@@ -169,6 +172,7 @@
 "Publish website" = "Publish website";
 "Publish website?" = "Publish website?";
 "Published snapshot excludes newer edits." = "Published snapshot excludes newer edits.";
+"Publishing and backups" = "Publishing and backups";
 "Publishing paths" = "Publishing paths";
 "Publishing website..." = "Publishing website...";
 "Quote" = "Quote";
@@ -195,6 +199,7 @@
 "Saved and published." = "Saved and published.";
 "Saved locally to SQLite." = "Saved locally to SQLite.";
 "Saved securely on this device. The connection is checked when you publish." = "Saved securely on this device. The connection is checked when you publish.";
+"Saving publishes your site content and referenced media to the website. Your site operator manages server logs and backups. Contact them about how long they keep that data." = "Saving publishes your site content and referenced media to the website. Your site operator manages server logs and backups. Contact them about how long they keep that data.";
 "Scan in Webeasy or share the link. It expires after 24 hours or after one use." = "Scan in Webeasy or share the link. It expires after 24 hours or after one use.";
 "Search titles" = "Search titles";
 "Secondary title" = "Secondary title";
@@ -218,13 +223,16 @@
 "Strikethrough" = "Strikethrough";
 "Subheading (optional)" = "Subheading (optional)";
 "Subpages" = "Subpages";
+"Support" = "Support";
 "Support and privacy" = "Support and privacy";
 "Take a picture of a Webeasy invitation QR code." = "Take a picture of a Webeasy invitation QR code.";
 "Take a QR picture" = "Take a QR picture";
+"The app remembers your server address and editor preferences on your device. It uses the camera or selected photos only when you choose to scan an invitation or add media." = "The app remembers your server address and editor preferences on your device. It uses the camera or selected photos only when you choose to scan an invitation or add media.";
 "The operation failed." = "The operation failed.";
 "This removes site access and signs the user out on all devices." = "This removes site access and signs the user out on all devices.";
 "Time" = "Time";
 "Title" = "Title";
+"To delete your account, sign in and choose Delete account in Settings. This revokes your sessions but does not remove shared website content. Contact your site operator for other privacy requests." = "To delete your account, sign in and choose Delete account in Settings. This revokes your sessions but does not remove shared website content. Contact your site operator for other privacy requests.";
 "Underline" = "Underline";
 "Undo" = "Undo";
 "Unknown" = "Unknown";
@@ -243,6 +251,7 @@
 "Viewer" = "Viewer";
 "Wait for the current operation to finish." = "Wait for the current operation to finish.";
 "Webeasy invitation" = "Webeasy invitation";
+"Webeasy sends your sign-in details, edits, and uploaded media to the Webeasy server you choose. Your server manages your account and access to the shared site." = "Webeasy sends your sign-in details, edits, and uploaded media to the Webeasy server you choose. Your server manages your account and access to the shared site.";
 "Website language" = "Website language";
 "Website published, but its change snapshot could not be saved." = "Website published, but its change snapshot could not be saved.";
 "Website published." = "Website published.";

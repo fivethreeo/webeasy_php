@@ -3,6 +3,7 @@
     <string name="ui_d29a0939bcb5" formatted="false">"(tom)"</string>
     <string name="ui_ec8d4d0ec7a6" formatted="false">"Godta en invitasjon"</string>
     <string name="ui_7e17aadc3039" formatted="false">"Godta invitasjonen"</string>
+    <string name="ui_8241dd0546f4" formatted="false">"Konto- og nettstedsdata"</string>
     <string name="ui_9fd728c66c9a" formatted="false">"Legg til"</string>
     <string name="ui_2f328a71a92f" formatted="false">"Legg til tilleggsinnhold"</string>
     <string name="ui_b8884491e491" formatted="false">"Legg til forsidebilde"</string>
@@ -17,6 +18,7 @@
     <string name="ui_b53f3ff91b5b" formatted="false">"Alternativ tekst"</string>
     <string name="ui_98b7abb057c4" formatted="false">"Alternativ tekst (bilder)"</string>
     <string name="ui_5e7de49a40c3" formatted="false">"Alle klokkeslett"</string>
+    <string name="ui_42b8f6a1cdb7" formatted="false">"Personvernkontakt for appen"</string>
     <string name="ui_b99a17e406e5" formatted="false">"Tilleggsinnhold"</string>
     <string name="ui_d95082a2ee57" formatted="false">"Forfatter"</string>
     <string name="ui_2dc783e6b491" formatted="false">"Forfatter (valgfritt)"</string>
@@ -71,7 +73,9 @@
     <string name="ui_ca996f22e33e" formatted="false">"Datofelt"</string>
     <string name="ui_e2d0a54968ea" formatted="false">"Slett"</string>
     <string name="ui_a2e20a335700" formatted="false">"Slett konto"</string>
+    <string name="ui_7ab60595358e" formatted="false">"Slett kontoen din"</string>
     <string name="ui_e3b4e711266e" formatted="false">"Vil du slette kontoen din?"</string>
+    <string name="ui_4f8a807b3045" formatted="false">"Tilgang på enheten"</string>
     <string name="ui_470e7ee2a579" formatted="false">"Vil du forkaste ulagrede endringer?"</string>
     <string name="ui_cd76b2debde1" formatted="false">"Ikke lagre"</string>
     <string name="ui_11a6767d5674" formatted="false">"Ferdig"</string>
@@ -146,7 +150,6 @@
     <string name="ui_cc62f6c7b2a8" formatted="false">"Nummerert liste"</string>
     <string name="ui_b0640f0fc460" formatted="false">"Nummerert liste"</string>
     <string name="ui_565339bc4d33" formatted="false">"OK"</string>
-    <string name="ui_2c3d7cf958aa" formatted="false">"Åpne kontaktsiden"</string>
     <string name="ui_5b89b282330a" formatted="false">"Åpner lokalt SQLite-prosjekt …"</string>
     <string name="ui_2ed397442433" formatted="false">"Nummerert liste"</string>
     <string name="ui_0a30a815d67d" formatted="false">"Side"</string>
@@ -170,6 +173,7 @@
     <string name="ui_cc05ddc06e56" formatted="false">"Publiser nettside"</string>
     <string name="ui_f3310e9a2ac9" formatted="false">"Publiser nettsiden?"</string>
     <string name="ui_8ead5407b6bb" formatted="false">"Den publiserte kopien inneholder ikke nyere endringer."</string>
+    <string name="ui_9cddfa638715" formatted="false">"Publisering og sikkerhetskopier"</string>
     <string name="ui_2bbbb90e7743" formatted="false">"Publiseringsstier"</string>
     <string name="ui_7af579b774de" formatted="false">"Publiserer nettsiden …"</string>
     <string name="ui_eb4cdebd82bf" formatted="false">"Sitat"</string>
@@ -196,6 +200,7 @@
     <string name="ui_8e40b9e9dcd6" formatted="false">"Lagret og publisert."</string>
     <string name="ui_47f0c8df338d" formatted="false">"Lagret lokalt i SQLite."</string>
     <string name="ui_58ac5648b3da" formatted="false">"Lagret sikkert på denne enheten. Tilkoblingen kontrolleres når du publiserer."</string>
+    <string name="ui_466ec8c8d08f" formatted="false">"Når du lagrer, publiseres innholdet og mediene som brukes, på nettstedet. Nettstedsansvarlig håndterer serverlogger og sikkerhetskopier. Kontakt vedkommende for å få vite hvor lenge disse dataene beholdes."</string>
     <string name="ui_c65896eb51f4" formatted="false">"Skann i Webeasy eller del lenken. Den utløper etter 24 timer eller etter én gangs bruk."</string>
     <string name="ui_fc8559875104" formatted="false">"Søk etter tittel"</string>
     <string name="ui_c44018df6c4d" formatted="false">"Undertittel"</string>
@@ -219,13 +224,16 @@
     <string name="ui_9aabbcb2c18d" formatted="false">"Gjennomstreking"</string>
     <string name="ui_c6749253a5bd" formatted="false">"Undertittel (valgfritt)"</string>
     <string name="ui_5f9164e8a675" formatted="false">"Undersider"</string>
+    <string name="ui_be91940b79f4" formatted="false">"Brukerstøtte"</string>
     <string name="ui_4f49cbafa0dc" formatted="false">"Brukerstøtte og personvern"</string>
     <string name="ui_7d3aa623b463" formatted="false">"Ta et bilde av QR-koden for en Webeasy-invitasjon."</string>
     <string name="ui_5d97227d213f" formatted="false">"Ta bilde av QR-kode"</string>
+    <string name="ui_bd6b17244203" formatted="false">"Appen lagrer serveradressen din og redigeringsinnstillingene på enheten. Den bruker kameraet eller utvalgte bilder bare når du velger å skanne en invitasjon eller legge til medier."</string>
     <string name="ui_142aae58ee55" formatted="false">"Operasjonen mislyktes."</string>
     <string name="ui_8b087a68d6e0" formatted="false">"Dette fjerner tilgangen til nettstedet og logger brukeren ut på alle enheter."</string>
     <string name="ui_33b93476cf59" formatted="false">"Klokkeslett"</string>
     <string name="ui_7e8cd2056da7" formatted="false">"Tittel"</string>
+    <string name="ui_5564d90eb6f3" formatted="false">"Logg på og velg Slett konto i Innstillinger for å slette kontoen din. Du logges ut på alle enheter, men delt nettstedsinnhold fjernes ikke. Kontakt nettstedsansvarlig for andre personvernforespørsler."</string>
     <string name="ui_02f843261112" formatted="false">"Understreking"</string>
     <string name="ui_a8283ade3185" formatted="false">"Angre"</string>
     <string name="ui_b764cdc0eab7" formatted="false">"Ukjent"</string>
@@ -244,6 +252,7 @@
     <string name="ui_678bfa6af48b" formatted="false">"Leser"</string>
     <string name="ui_5891ab1a7aca" formatted="false">"Vent til den gjeldende operasjonen er ferdig."</string>
     <string name="ui_e0f4e6032ff5" formatted="false">"Webeasy-invitasjon"</string>
+    <string name="ui_6db1446c1dab" formatted="false">"Webeasy sender påloggingsopplysningene dine, endringene dine og opplastede medier til Webeasy-serveren du velger. Serveren håndterer kontoen din og tilgangen til det delte nettstedet."</string>
     <string name="ui_dcdd2d4c15ca" formatted="false">"Språk på nettsted"</string>
     <string name="ui_7e40e49ce25b" formatted="false">"Nettsiden er publisert, men kopien for endringssporing kunne ikke lagres."</string>
     <string name="ui_5f49da79230f" formatted="false">"Nettsiden er publisert."</string>

@@ -432,7 +432,7 @@ private struct SharedSignIn: View {
 
     private static var defaultServer: String {
         #if WEBEASY_SIDESTORE
-        return "https://api-webeasy.cavabonga.no/"
+        return "https://webeasy.cavabonga.no/api/"
         #else
         return ""
         #endif
@@ -476,8 +476,10 @@ private struct SharedSignIn: View {
                 Button(ui(joining ? "Back to sign in" : "Accept an invitation")) {
                     joining.toggle(); password = ""; invitation = ""; model.status = ""
                 }
-                if let api = try? SharedApi(joining ? (inviteServer ?? "") : server) {
-                    NavigationLink("Support and privacy") { Form { SharedContact(address: api.address) } }
+                let contact = try? SharedApi(joining ? (inviteServer ?? "") : server)
+                NavigationLink("Support and privacy") {
+                    Form { SharedContact(address: contact?.address) }
+                        .navigationTitle("Support and privacy")
                 }
                 if model.busy { ProgressView() }
                 if !model.status.isEmpty { Text(ui(model.status)) }
@@ -501,22 +503,44 @@ private struct SharedSignIn: View {
 
 @MainActor
 private struct SharedContact: View {
-    let address: String
+    let address: String?
     @State private var email: URL?
-    @State private var privacy: URL?
 
     var body: some View {
         Section("Support and privacy") {
             if let email { Link("Email support", destination: email) }
-            if let privacy { Link("Privacy policy", destination: privacy) }
-            if let api = try? SharedApi(address) { Link("Open contact page", destination: api.contactPage) }
+            NavigationLink("Privacy policy") { PrivacyPolicy() }
         }
         .task(id: address) {
-            let links = try? await Task.detached { [address] in try SharedApi(address).contactLinks() }.value
+            email = nil
+            guard let address else { return }
+            let supportEmail = try? await Task.detached { try SharedApi(address).supportEmail() }.value
             guard !Task.isCancelled else { return }
-            email = links?.email
-            privacy = links?.privacy
+            email = supportEmail
         }
+    }
+}
+
+private struct PrivacyPolicy: View {
+    var body: some View {
+        List {
+            Section("Account and site data") {
+                Text("Webeasy sends your sign-in details, edits, and uploaded media to the Webeasy server you choose. Your server manages your account and access to the shared site.")
+            }
+            Section("Device access") {
+                Text("The app remembers your server address and editor preferences on your device. It uses the camera or selected photos only when you choose to scan an invitation or add media.")
+            }
+            Section("Publishing and backups") {
+                Text("Saving publishes your site content and referenced media to the website. Your site operator manages server logs and backups. Contact them about how long they keep that data.")
+            }
+            Section("Delete your account") {
+                Text("To delete your account, sign in and choose Delete account in Settings. This revokes your sessions but does not remove shared website content. Contact your site operator for other privacy requests.")
+            }
+            Section("App privacy contact") {
+                Text(verbatim: "privacy@cavabonga.no").textSelection(.enabled)
+            }
+        }
+        .navigationTitle("Privacy policy")
     }
 }
 

@@ -15,7 +15,6 @@ class SharedApi(server: String) {
     private var token: String? = null
     private var revision: String? = null
     val address get() = base.toString()
-    val contactPage get() = base.resolve("contact").toString()
     var role = ""
         private set
 
