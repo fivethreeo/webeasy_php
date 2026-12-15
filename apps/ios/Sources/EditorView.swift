@@ -476,14 +476,7 @@ private struct SharedSignIn: View {
                 Button(ui(joining ? "Back to sign in" : "Accept an invitation")) {
                     joining.toggle(); password = ""; invitation = ""; model.status = ""
                 }
-                let contact = try? SharedApi(joining ? (inviteServer ?? "") : server)
                 AppHelpLinks()
-                if let contact {
-                    NavigationLink("Support") {
-                        Form { SharedContact(address: contact.address) }
-                            .navigationTitle("Support")
-                    }
-                }
                 if model.busy { ProgressView() }
                 if !model.status.isEmpty { Text(ui(model.status)) }
             }
