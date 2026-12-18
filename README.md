@@ -748,3 +748,33 @@ It does not include demo credentials, and ordinary iOS builds do not get this de
 The publisher derives iOS version/build metadata from the IPA and checks its bundle
 identifier. This is webhost sideload distribution, not Apple App Store/Google Play
 submission. Verify the public URLs and source in SideStore/AltStore before sharing.
+
+### Upload iOS to App Store Connect from GitHub
+
+The **Upload iOS to App Store Connect** workflow builds a signed Webeasy IPA
+and uploads it to Apple. It is separate from the unsigned SideStore workflow.
+This workflow uses the existing App Store Connect listing's explicit bundle ID,
+`no.webeasy.app.58H997449R`. The SideStore build continues to use `no.webeasy.app`.
+
+Add these repository Actions secrets. Enter them in GitHub or supply them to
+`gh secret set` over stdin; do not commit them or paste them into chat.
+
+| Secret | Value |
+| --- | --- |
+| `APPLE_TEAM_ID` | Apple Developer Team ID |
+| `APPLE_DISTRIBUTION_P12_BASE64` | Base64-encoded password-protected Apple Distribution `.p12`, including the private key |
+| `APPLE_DISTRIBUTION_P12_PASSWORD` | Password for the `.p12` |
+| `APPLE_APP_STORE_PROFILE_BASE64` | Base64-encoded App Store Connect `.mobileprovision` for `no.webeasy.app.58H997449R`, using that distribution certificate |
+| `APP_STORE_CONNECT_KEY_ID` | App Store Connect **team** API key ID |
+| `APP_STORE_CONNECT_ISSUER_ID` | App Store Connect API issuer ID |
+| `APP_STORE_CONNECT_KEY_BASE64` | Base64-encoded `AuthKey_*.p8` for the team key, with permission to upload builds |
+
+Once the workflow is on the default branch and the release changes have been
+committed and pushed, choose **Actions → Upload iOS to App Store Connect → Run
+workflow**. Enter the marketing version and an unused build number. Wait for
+Apple to process the upload, then test it in TestFlight. To submit for review,
+select the processed build in App Store Connect, complete the listing and App
+Privacy details, and supply reviewer credentials and the API URL for a dedicated
+test site. Use [the privacy policy](https://webeasy.cavabonga.no/privacy/) and
+[support page](https://webeasy.cavabonga.no/support/) in the listing. The
+workflow neither submits to App Review nor releases publicly.

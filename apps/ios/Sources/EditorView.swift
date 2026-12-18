@@ -476,14 +476,7 @@ private struct SharedSignIn: View {
                 Button(ui(joining ? "Back to sign in" : "Accept an invitation")) {
                     joining.toggle(); password = ""; invitation = ""; model.status = ""
                 }
-                let contact = try? SharedApi(joining ? (inviteServer ?? "") : server)
-                NavigationLink("Privacy policy") { PrivacyPolicy() }
-                if let contact {
-                    NavigationLink("Support") {
-                        Form { SharedContact(address: contact.address) }
-                            .navigationTitle("Support")
-                    }
-                }
+                AppHelpLinks()
                 if model.busy { ProgressView() }
                 if !model.status.isEmpty { Text(ui(model.status)) }
             }
@@ -522,26 +515,11 @@ private struct SharedContact: View {
     }
 }
 
-private struct PrivacyPolicy: View {
+private struct AppHelpLinks: View {
     var body: some View {
-        List {
-            Section("Account and site data") {
-                Text("Webeasy sends your sign-in details, edits, and uploaded media to the Webeasy server you choose. Your server manages your account and access to the shared site.")
-            }
-            Section("Device access") {
-                Text("The app remembers your server address and editor preferences on your device. It uses the camera or selected photos only when you choose to scan an invitation or add media.")
-            }
-            Section("Publishing and backups") {
-                Text("Saving publishes your site content and referenced media to the website. Your site operator manages server logs and backups. Contact them about how long they keep that data.")
-            }
-            Section("Delete your account") {
-                Text("To delete your account, sign in and choose Delete account in Settings. This revokes your sessions but does not remove shared website content. Contact your site operator for other privacy requests.")
-            }
-            Section("App privacy contact") {
-                Text(verbatim: "privacy@cavabonga.no").textSelection(.enabled)
-            }
-        }
-        .navigationTitle("Privacy policy")
+        Text("Webeasy publishes to your website, not to social media.")
+        Link("Privacy policy", destination: URL(string: "https://webeasy.cavabonga.no/privacy/")!)
+        Link("Webeasy support", destination: URL(string: "https://webeasy.cavabonga.no/support/")!)
     }
 }
 
@@ -847,7 +825,7 @@ struct EditorView: View {
                     Text(ui(model.status))
                 }
                 Section("Support and privacy") {
-                    NavigationLink("Privacy policy") { PrivacyPolicy() }
+                    AppHelpLinks()
                     if let address = model.store?.api.address {
                         SharedContact(address: address)
                     }
