@@ -431,7 +431,7 @@ private struct SharedSignIn: View {
     @State private var server = UserDefaults.standard.string(forKey: "sharedServer") ?? SharedSignIn.defaultServer
 
     private static var defaultServer: String {
-        #if WEBEASY_SIDESTORE
+        #if WEBEASY_SIDESTORE || WEBEASY_APP_STORE
         return "https://webeasy.cavabonga.no/api/"
         #else
         return ""

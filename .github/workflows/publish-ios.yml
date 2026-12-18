@@ -116,6 +116,7 @@ jobs:
             CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
             CODE_SIGN_IDENTITY="Apple Distribution" PROVISIONING_PROFILE_SPECIFIER="$uuid" \
             PRODUCT_BUNDLE_IDENTIFIER="$APP_STORE_BUNDLE_ID" \
+            'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) WEBEASY_APP_STORE' \
             MARKETING_VERSION="$APP_VERSION" CURRENT_PROJECT_VERSION="$APP_BUILD" archive
           app="$archive/Products/Applications/Webeasy.app"
           codesign --verify --strict --deep "$app"

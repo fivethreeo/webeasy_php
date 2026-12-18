@@ -744,7 +744,7 @@ with your persistent key. Pass its actual versionName/versionCode to the publish
 New SideStore builds prefill the demo API at `https://webeasy.cavabonga.no/api/`
 if no server has been saved. On an existing installation, replace the retired
 `api-webeasy.cavabonga.no` address on the sign-in screen.
-It does not include demo credentials, and ordinary iOS builds do not get this default.
+It does not include demo credentials, and local iOS builds do not get this default.
 The publisher derives iOS version/build metadata from the IPA and checks its bundle
 identifier. This is webhost sideload distribution, not Apple App Store/Google Play
 submission. Verify the public URLs and source in SideStore/AltStore before sharing.
@@ -755,6 +755,8 @@ The **Upload iOS to App Store Connect** workflow builds a signed Webeasy IPA
 and uploads it to Apple. It is separate from the unsigned SideStore workflow.
 This workflow uses the existing App Store Connect listing's explicit bundle ID,
 `no.webeasy.app.58H997449R`. The SideStore build continues to use `no.webeasy.app`.
+App Store and TestFlight builds prefill `https://webeasy.cavabonga.no/api/` when
+no server has been saved. The URL remains editable for other servers.
 
 Add these repository Actions secrets. Enter them in GitHub or supply them to
 `gh secret set` over stdin; do not commit them or paste them into chat.
