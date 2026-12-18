@@ -51,7 +51,7 @@ jobs:
         with:
           version: 4.0.20
       - run: npm run package:website
-      - run: brew install xcodegen
+      - run: brew install xcodegen openssl@3
       - run: xcodegen generate
         working-directory: apps/ios
       - name: Sign, archive, and export the App Store IPA
@@ -72,7 +72,7 @@ jobs:
           signing=$(mktemp -d "$RUNNER_TEMP/webeasy-signing.XXXXXXXX")
           keychain="$signing/signing.keychain-db"
           profile=""
-          trap 'if [[ -n "$profile" ]]; then rm -f -- "$profile"; fi; security delete-keychain "$keychain" 2>/dev/null || true; rm -f -- "$signing"/{certificate.p12,profile.mobileprovision,profile.plist,ExportOptions.plist}; rmdir "$signing" || true' EXIT
+          trap 'if [[ -n "$profile" ]]; then rm -f -- "$profile"; fi; security delete-keychain "$keychain" 2>/dev/null || true; rm -f -- "$signing"/{certificate.p12,certificates.pem,import.p12,profile.mobileprovision,profile.plist,ExportOptions.plist}; rmdir "$signing" || true' EXIT
           printf '%s' "$CERTIFICATE_BASE64" | base64 -D > "$signing/certificate.p12"
           printf '%s' "$PROFILE_BASE64" | base64 -D > "$signing/profile.mobileprovision"
           security cms -D -i "$signing/profile.mobileprovision" > "$signing/profile.plist"
@@ -87,14 +87,28 @@ jobs:
           profile="$profile_dir/$uuid.mobileprovision"
           cp "$signing/profile.mobileprovision" "$profile"
 
-          password=$(openssl rand -hex 32)
-          security create-keychain -p "$password" "$keychain"
+          openssl_bin="$(brew --prefix openssl@3)/bin/openssl"
+          PKCS12_IMPORT_PASSWORD=$("$openssl_bin" rand -hex 32)
+          export PKCS12_IMPORT_PASSWORD
+          printf '::add-mask::%s\n' "$PKCS12_IMPORT_PASSWORD"
+          if ! "$openssl_bin" pkcs12 -in "$signing/certificate.p12" -nokeys \
+            -passin env:CERTIFICATE_PASSWORD -out "$signing/certificates.pem"; then
+            echo "::error::OpenSSL could not read the signing bundle. Verify that the uploaded .p12 and export password match."
+            exit 1
+          fi
+          # Rewrap for the macOS keychain importer without writing an unencrypted key to disk.
+          "$openssl_bin" pkcs12 -in "$signing/certificate.p12" -nocerts -noenc \
+            -passin env:CERTIFICATE_PASSWORD |
+            "$openssl_bin" pkcs12 -export -in "$signing/certificates.pem" -inkey /dev/stdin \
+              -keypbe PBE-SHA1-3DES -certpbe PBE-SHA1-3DES -macalg sha1 \
+              -passout env:PKCS12_IMPORT_PASSWORD -out "$signing/import.p12"
+          security create-keychain -p "$PKCS12_IMPORT_PASSWORD" "$keychain"
           security set-keychain-settings -lut 3600 "$keychain"
-          security unlock-keychain -p "$password" "$keychain"
-          security import "$signing/certificate.p12" -k "$keychain" -P "$CERTIFICATE_PASSWORD" -T /usr/bin/codesign
-          security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain"
+          security unlock-keychain -p "$PKCS12_IMPORT_PASSWORD" "$keychain"
+          security import "$signing/import.p12" -f pkcs12 -k "$keychain" -P "$PKCS12_IMPORT_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$PKCS12_IMPORT_PASSWORD" "$keychain"
           security list-keychains -d user -s "$keychain"
-          unset CERTIFICATE_BASE64 CERTIFICATE_PASSWORD PROFILE_BASE64 password
+          unset CERTIFICATE_BASE64 CERTIFICATE_PASSWORD PROFILE_BASE64 PKCS12_IMPORT_PASSWORD
 
           archive="$RUNNER_TEMP/Webeasy.xcarchive"
           xcodebuild -project Webeasy.xcodeproj -scheme Webeasy -configuration Release \
